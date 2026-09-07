@@ -132,6 +132,7 @@ fun GalleryScreen(
 ) {
     val photos by viewModel.currentPhotos.collectAsState()
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val isLoading by viewModel.isLoading.collectAsState()
     val isSystemLoadingMore by viewModel.isSystemLoadingMore.collectAsState()
     val isPhotonLoadingMore by viewModel.isPhotonLoadingMore.collectAsState()
@@ -503,7 +504,7 @@ fun GalleryScreen(
                                             total ->
                                             Toast.makeText(
                                                 context,
-                                                context.getString(
+                                                resources.getString(
                                                     R.string.paste_settings_complete,
                                                     successCount,
                                                     total

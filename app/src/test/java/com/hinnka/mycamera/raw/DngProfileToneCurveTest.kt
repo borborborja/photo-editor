@@ -27,10 +27,12 @@ class DngProfileToneCurveTest {
             previousY = y
         }
 
-        assertEquals(0.000008f, outputAt(points, 1f / 256f), 0.000004f)
-        assertEquals(0.0053f, outputAt(points, 0.03125f), 0.001f)
-        assertEquals(0.483f, outputAt(points, 0.5f), 0.01f)
-        assertEquals(0.900f, outputAt(points, 0.875f), 0.01f)
+        // Golden samples for the current profile, also specified by plot_photon_pgtm_tone_curve.py
+        // (toe=2.8, width=.01, mid=1, shoulder=1.15, balance=.95).
+        assertEquals(0.0004275372f, outputAt(points, 1f / 256f), 1e-7f)
+        assertEquals(0.020638185f, outputAt(points, 0.03125f), 1e-6f)
+        assertEquals(0.5343287f, outputAt(points, 0.5f), 1e-6f)
+        assertEquals(0.9094202f, outputAt(points, 0.875f), 1e-6f)
         assertTrue(outputAt(points, 0.125f) < 0.125f)
         assertTrue(outputAt(points, 0.75f) > 0.75f)
     }

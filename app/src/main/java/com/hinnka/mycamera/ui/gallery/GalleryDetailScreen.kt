@@ -1052,7 +1052,7 @@ fun GalleryDetailScreen(
                 add(
                     GalleryMoreAction(
                         icon = AppIcons.Output,
-                        text = context.getString(R.string.export),
+                        text = stringResource(R.string.export),
                         isLoading = isSaving,
                         enabled = !isCopyingSettings && !isPastingSettings,
                         onClick = {
@@ -1069,7 +1069,7 @@ fun GalleryDetailScreen(
                         text = if (isVideoExporting && videoExportProgress > 0) {
                             "$videoExportProgress%"
                         } else {
-                            context.getString(R.string.export)
+                            stringResource(R.string.export)
                         },
                         isLoading = isVideoExporting,
                         enabled = !isCopyingSettings && !isPastingSettings,
@@ -1092,7 +1092,7 @@ fun GalleryDetailScreen(
             add(
                 GalleryMoreAction(
                     icon = AppIcons.ContentCopy,
-                    text = context.getString(R.string.copy_settings),
+                    text = stringResource(R.string.copy_settings),
                     isLoading = isCopyingSettings,
                     enabled = !isCopyingSettings &&
                         !isPastingSettings &&
@@ -1122,7 +1122,7 @@ fun GalleryDetailScreen(
             add(
                 GalleryMoreAction(
                     icon = AppIcons.ContentCopy,
-                    text = context.getString(R.string.paste_settings),
+                    text = stringResource(R.string.paste_settings),
                     isLoading = isPastingSettings,
                     enabled = hasCopiedEditSettings &&
                         !isCopyingSettings &&
@@ -1153,8 +1153,8 @@ fun GalleryDetailScreen(
             if (isCurrentRawPhoto) {
                 add(
                     GalleryMoreAction(
-                        iconText = context.getString(R.string.dng_format),
-                        text = context.getString(R.string.dng_format),
+                        iconText = stringResource(R.string.dng_format),
+                        text = stringResource(R.string.dng_format),
                         isLoading = isExportingDng,
                         enabled = !isSaving &&
                             !isExportingDng &&

@@ -288,4 +288,5 @@
     <string name="preset_import_partial">%1$d Voreinstellungen importiert; %2$d fehlgeschlagen</string>
     <string name="preset_export_success">Voreinstellung erfolgreich exportiert</string>
     <string name="preset_export_failed">Export der Voreinstellung fehlgeschlagen</string>
+    <string name="video_preview_failed">Die Videovorschau konnte nicht geladen werden.</string>
 </resources>

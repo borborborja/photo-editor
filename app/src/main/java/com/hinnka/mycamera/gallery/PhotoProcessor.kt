@@ -7,6 +7,7 @@ import android.graphics.Gainmap
 import android.graphics.Matrix
 import android.graphics.Rect
 import android.os.Build
+import androidx.annotation.RequiresApi
 import com.hinnka.mycamera.camera.AspectRatio
 import com.hinnka.mycamera.data.UserPreferencesRepository
 import com.hinnka.mycamera.frame.FrameManager
@@ -1005,6 +1006,7 @@ class PhotoProcessor(
         )
     }
 
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun copyGainmapWithContents(source: Gainmap, contents: Bitmap): Gainmap {
         val copy = Gainmap(contents)
         source.getRatioMin().also { copy.setRatioMin(it[0], it[1], it[2]) }

@@ -46,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
+import androidx.core.content.ContextCompat
 import com.hinnka.mycamera.R
 import com.hinnka.mycamera.data.ContentRepository
 import com.hinnka.mycamera.data.UserPreferencesRepository
@@ -145,12 +146,9 @@ class ScreenCapturePipActivity : ComponentActivity() {
 
     private fun registerStopReceiver() {
         val filter = IntentFilter(PhantomPipPreviewCoordinator.ACTION_STOP_PHANTOM_PIP_PREVIEW)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(stopReceiver, filter, RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(stopReceiver, filter)
-        }
+        ContextCompat.registerReceiver(
+            this, stopReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         stopReceiverRegistered = true
     }
 

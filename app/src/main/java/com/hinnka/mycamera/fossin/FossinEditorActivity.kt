@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.os.Parcel
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.util.AtomicFile
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -118,10 +119,16 @@ import androidx.compose.ui.unit.sp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hinnka.mycamera.MainActivity
 import com.hinnka.mycamera.R
 import com.hinnka.mycamera.gallery.GalleryRepository
+import com.hinnka.mycamera.gallery.calculateBitmapDecodeTarget
 import com.hinnka.mycamera.lut.LutConfig
 import com.hinnka.mycamera.lut.LutImageProcessor
 import com.hinnka.mycamera.lut.LutParser
@@ -136,9 +143,11 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -148,7 +157,6 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.UUID
 import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.math.roundToInt
 
@@ -427,8 +435,8 @@ internal enum class SnapEffect {
     HdrScape, GlamourGlow, Drama, Vintage, GrainyFilm, Retrolux, Grunge, BlackWhite, Noir, Portrait
 }
 internal val defaultSnapEffects: Map<SnapEffect, Float> = SnapEffect.values().associateWith { 0f }
-private enum class HslChannel { Red, Orange, Yellow, Green, Cyan, Blue, Purple, Magenta }
-private enum class CurveChannel { Master, Red, Green, Blue, Luminance }
+internal enum class HslChannel { Red, Orange, Yellow, Green, Cyan, Blue, Purple, Magenta }
+internal enum class CurveChannel { Master, Red, Green, Blue, Luminance }
 internal data class CurvePoint(val x: Float, val y: Float)
 internal val defaultCurvePoints = listOf(
     CurvePoint(0f, 0f),
@@ -438,7 +446,7 @@ internal val defaultCurvePoints = listOf(
     CurvePoint(1f, 1f),
 )
 private val defaultCurves: Map<CurveChannel, List<CurvePoint>> = CurveChannel.values().associateWith { defaultCurvePoints }
-private data class HslValue(val hue: Float = 0f, val chroma: Float = 0f, val lightness: Float = 0f)
+internal data class HslValue(val hue: Float = 0f, val chroma: Float = 0f, val lightness: Float = 0f)
 internal data class NormalizedPoint(val x: Float, val y: Float)
 internal data class BrushStroke(
     val points: List<NormalizedPoint>,
@@ -461,27 +469,27 @@ internal data class SelectivePoint(
     val saturation: Float,
     val structure: Float,
 )
-private enum class FrameStyle(val color: Int) {
+internal enum class FrameStyle(val color: Int) {
     White(android.graphics.Color.WHITE),
     Black(android.graphics.Color.BLACK),
     Warm(android.graphics.Color.rgb(197, 154, 106)),
     Gray(android.graphics.Color.rgb(190, 190, 190)),
     Cream(android.graphics.Color.rgb(255, 243, 214)),
 }
-private enum class ExpandStyle { Black, White, Warm, Stretch }
-private enum class LensBlurShape { Radial, Elliptical, Linear }
-private enum class OverlayBlendMode { Normal, Lighten, Darken, Multiply, Screen, Overlay }
-private enum class TextColor(val argb: Int) {
+internal enum class ExpandStyle { Black, White, Warm, Stretch }
+internal enum class LensBlurShape { Radial, Elliptical, Linear }
+internal enum class OverlayBlendMode { Normal, Lighten, Darken, Multiply, Screen, Overlay }
+internal enum class TextColor(val argb: Int) {
     White(android.graphics.Color.WHITE),
     Black(android.graphics.Color.BLACK),
     Warm(android.graphics.Color.rgb(255, 190, 120)),
     Accent(android.graphics.Color.rgb(255, 107, 53)),
 }
-private enum class TextStyle { Plain, Bold, Outline, Neon, Stamp, Typewriter }
-private enum class CropMode(val ratio: Float?) {
+internal enum class TextStyle { Plain, Bold, Outline, Neon, Stamp, Typewriter }
+internal enum class CropMode(val ratio: Float?) {
     Original(null), Free(null), Square(1f), ThreeTwo(3f / 2f), FourThree(4f / 3f), FiveFour(5f / 4f), SevenFive(7f / 5f), SixteenNine(16f / 9f)
 }
-private data class LutChoice(val name: String, val config: LutConfig)
+internal data class LutChoice(val name: String, val config: LutConfig)
 
 private data class DisplayedImageRect(
     val left: Float,
@@ -539,7 +547,7 @@ internal enum class StylePreset(val labelRes: Int, val recipe: ColorRecipeParams
 
 /** All editable values live in one immutable recipe. This keeps previews non-destructive and
  * makes undo/redo reliable: the source bitmap is never overwritten. */
-private data class EditorState(
+internal data class EditorState(
     val lut: LutChoice? = null,
     val lutName: String? = null,
     val lutUri: String? = null,
@@ -1442,6 +1450,7 @@ private fun snapseedGestureParameters(
 @Composable
 private fun FossinEditor(initialUri: Uri?, onOpenCamera: () -> Unit, onFinish: () -> Unit) {
     val context = LocalContext.current
+    val importedLutName = stringResource(R.string.fossin_imported_lut)
     val scope = rememberCoroutineScope()
     var source by remember { mutableStateOf<Bitmap?>(null) }
     var showingHall by rememberSaveable { mutableStateOf(initialUri == null) }
@@ -1781,17 +1790,17 @@ private fun FossinEditor(initialUri: Uri?, onOpenCamera: () -> Unit, onFinish: (
             }
         }
     }
-    LaunchedEffect(editState.lutUri, editState.lutName) {
+    LaunchedEffect(editState.lutUri, editState.lutName, importedLutName) {
         val uriText = editState.lutUri ?: return@LaunchedEffect
         if (editState.lut != null) return@LaunchedEffect
         runCatching {
             withContext(Dispatchers.IO) {
                 openUriStream(context, Uri.parse(uriText))?.use {
-                    LutParser.parse(it, editState.lutName ?: context.getString(R.string.fossin_imported_lut))
+                    LutParser.parse(it, editState.lutName ?: importedLutName)
                 } ?: throw FileNotFoundException()
             }
         }.onSuccess { config ->
-            editState = editState.copy(lut = LutChoice(editState.lutName ?: context.getString(R.string.fossin_imported_lut), config))
+            editState = editState.copy(lut = LutChoice(editState.lutName ?: importedLutName, config))
             renderVersion += 1
         }
     }
@@ -4492,23 +4501,24 @@ private fun scaledPreviewBitmap(bitmap: Bitmap, maxEdge: Int): Bitmap {
     val largest = maxOf(bitmap.width, bitmap.height)
     if (largest <= maxEdge) return bitmap
     val scale = maxEdge.toFloat() / largest
-    return Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).roundToInt(), (bitmap.height * scale).roundToInt(), true)
+    return Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).roundToInt().coerceAtLeast(1), (bitmap.height * scale).roundToInt().coerceAtLeast(1), true)
 }
 
-private suspend fun loadBitmap(context: android.content.Context, uri: Uri, maxEdge: Int): Bitmap? = withContext(Dispatchers.IO) {
-        if (uri.scheme == "file") {
-            uri.path?.let(BitmapFactory::decodeFile)?.let { bitmap ->
-                if (maxEdge > 0) scaledPreviewBitmap(bitmap, maxEdge) else bitmap
-            }
-        } else if (android.os.Build.VERSION.SDK_INT >= 28) {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
-                if (maxEdge > 0) {
-                    val scale = minOf(1f, maxEdge.toFloat() / maxOf(info.size.width, info.size.height))
-                    decoder.setTargetSize((info.size.width * scale).roundToInt(), (info.size.height * scale).roundToInt())
-                }
-            }
-        } else {
-            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+internal suspend fun loadBitmap(context: android.content.Context, uri: Uri, maxEdge: Int): Bitmap? = withContext(Dispatchers.IO) {
+    // Use the same orientation-aware, downsampled decoder for imports and stored originals.
+    val input = if (uri.scheme == "file") {
+        ImageDecoder.createSource(File(uri.path ?: return@withContext null))
+    } else {
+        ImageDecoder.createSource(context.contentResolver, uri)
+    }
+    ImageDecoder.decodeBitmap(input) { decoder, info, _ ->
+        // Masks, histogram sampling and CPU effects need readable pixels and software Canvas.
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        val target = calculateBitmapDecodeTarget(
+            info.size.width, info.size.height, maxEdge = maxEdge.takeIf { it > 0 },
+            assumedBytesPerPixel = 4,
+        )
+        decoder.setTargetSize(target.width, target.height)
     }
 }
 
@@ -4594,8 +4604,12 @@ private suspend fun decodeRawStackSource(
             }.getOrElse { rendered }
         } else rendered
         if (colorAdjusted !== rendered && !rendered.isRecycled) rendered.recycle()
-        if (maxEdge > 0) scaledPreviewBitmap(colorAdjusted, maxEdge) else colorAdjusted
-    } catch (_: Throwable) {
+        if (maxEdge > 0) scaledPreviewBitmap(colorAdjusted, maxEdge).also { scaled ->
+            if (scaled !== colorAdjusted) colorAdjusted.recycle()
+        } else colorAdjusted
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
         null
     } finally {
         if (directFile == null) staged.delete()
@@ -4635,7 +4649,7 @@ private enum class StackExportImageFormat(val mimeType: String) {
     Jpeg("image/jpeg"),
     Png("image/png"),
 }
-private enum class RawWhiteBalanceMode { AsShot, Auto, Manual }
+internal enum class RawWhiteBalanceMode { AsShot, Auto, Manual }
 private enum class RawExportSize(val maxEdge: Int) { Native(0), FourK(4096), TwoK(2048) }
 private fun rawExportSizeFor(maxEdge: Int): RawExportSize = when (maxEdge) {
     2048 -> RawExportSize.TwoK
@@ -4644,7 +4658,7 @@ private fun rawExportSizeFor(maxEdge: Int): RawExportSize = when (maxEdge) {
 }
 
 /** Source-only settings. They are rendered before every non-destructive edit operation. */
-private data class RawDevelopState(
+internal data class RawDevelopState(
     val whiteBalanceMode: RawWhiteBalanceMode = RawWhiteBalanceMode.AsShot,
     val temperature: Float = 0f,
     val tint: Float = 0f,
@@ -4657,7 +4671,7 @@ private data class RawDevelopState(
     val sharpening: Float = 0.12f,
 )
 
-private enum class StackToolCategory(@StringRes val labelRes: Int) {
+internal enum class StackToolCategory(@StringRes val labelRes: Int) {
     All(R.string.fossin_tool_category_all),
     Recent(R.string.fossin_tool_category_recent),
     Favorites(R.string.fossin_tool_category_favorites),
@@ -4666,7 +4680,7 @@ private enum class StackToolCategory(@StringRes val labelRes: Int) {
     Style(R.string.fossin_tool_category_style),
 }
 
-private enum class StackTool(
+internal enum class StackTool(
     @StringRes val labelRes: Int,
     val category: StackToolCategory,
     val isGlobalGeometry: Boolean = false,
@@ -4711,7 +4725,7 @@ private enum class StackTool(
  * this type is the renderer/project contract which lets new controls be added without treating a
  * project as a single opaque recipe.
  */
-private enum class StackOperationType {
+internal enum class StackOperationType {
     Look,
     Tone,
     Detail,
@@ -4809,7 +4823,7 @@ private object StackToolUsageStore {
     }
 }
 
-private data class StackMask(
+internal data class StackMask(
     val alpha: ByteArray,
     val width: Int,
     val height: Int,
@@ -4817,13 +4831,14 @@ private data class StackMask(
     val feather: Float = 0.08f,
 ) {
     init {
-        require(alpha.size == width * height)
+        require(width > 0 && height > 0 && alpha.size.toLong() == width.toLong() * height)
+        require(feather.isFinite() && feather in 0f..0.4f)
     }
 
     val signature: Int get() = 31 * alpha.contentHashCode() + if (inverted) 1 else 0
 }
 
-private data class StackOperation(
+internal data class StackOperation(
     val id: String = UUID.randomUUID().toString(),
     val tool: StackTool,
     val type: StackOperationType = tool.operationType,
@@ -4852,7 +4867,7 @@ private fun List<StackOperation>.moveStackOperation(id: String, offset: Int): Li
     return toMutableList().apply { add(destination, removeAt(index)) }
 }
 
-private data class StackProjectSummary(
+internal data class StackProjectSummary(
     val id: String,
     val uri: Uri,
     val title: String,
@@ -4861,7 +4876,7 @@ private data class StackProjectSummary(
     val panorama: Panorama360Metadata? = null,
 )
 
-private data class StackProject(
+internal data class StackProject(
     val id: String,
     val uri: Uri,
     val title: String,
@@ -4886,7 +4901,7 @@ private data class RawGestureParameter(
     val update: (RawDevelopState, Float) -> RawDevelopState,
 )
 
-private object StackProjectStore {
+internal object StackProjectStore {
     private val gson = GsonBuilder().setPrettyPrinting().create()
     private val writeMutex = Mutex()
 
@@ -4900,7 +4915,7 @@ private object StackProjectStore {
         rawDevelop: RawDevelopState? = null,
         panorama: Panorama360Metadata? = null,
     ): Boolean = writeMutex.withLock {
-        withContext(Dispatchers.IO) {
+        withContext(NonCancellable + Dispatchers.IO) {
             runCatching {
                 val directory = projectDirectory(context, projectId).apply { mkdirs() }
                 val existing = readManifest(directory)
@@ -4909,7 +4924,9 @@ private object StackProjectStore {
                 val original = File(directory, originalName)
                 if (!original.isFile) copyStackUri(context, sourceUri, original)
                 val serialized = JsonArray()
+                require(operations.map { it.id }.toSet().size == operations.size) { "Duplicate operation IDs" }
                 operations.forEach { operation ->
+                    require(StackArchiveFiles.isProjectId(operation.id)) { "Invalid operation ID" }
                     val operationDir = File(directory, "assets").apply { mkdirs() }
                     val lutName = copyStackAsset(context, operationDir, operation.state.lutUri, "${operation.id}-look", "cube")
                     val overlayName = copyStackAsset(context, operationDir, operation.state.overlayUri, "${operation.id}-overlay", "jpg")
@@ -4965,63 +4982,72 @@ private object StackProjectStore {
         }
     }
 
-    suspend fun load(context: Context, projectId: String): StackProject? = withContext(Dispatchers.IO) {
-        val directory = projectDirectory(context, projectId)
-        val manifest = readManifest(directory) ?: return@withContext null
-        if (!manifest.isSupportedStackSchema()) return@withContext null
-        val original = manifest.string("originalFile")?.let { File(directory, it) }?.takeIf(File::isFile)
-            ?: return@withContext null
-        val operations = manifest.getAsJsonArray("operations")?.mapNotNull { value ->
-            runCatching {
-                val item = value.asJsonObject
-                val state = item.string("state")?.let(::decodeBundle)?.let(editorStateSaver::restore) ?: return@runCatching null
-                val mask = item.getAsJsonObject("mask")?.let { maskJson ->
-                    maskJson.string("file")?.let {
-                        readStackMask(File(directory, it), maskJson.bool("inverted", false), maskJson.float("feather", 0.08f))
-                    }
-                }
-                val tool = item.string("tool")?.let { enumValueOf<StackTool>(it) } ?: return@runCatching null
-                StackOperation(
-                    id = item.string("id") ?: return@runCatching null,
-                    tool = tool,
-                    // A tool owns the executable contract. Treat a malformed persisted type as
-                    // advisory and preserve forward compatibility with older manifests.
-                    type = item.string("type")?.let { value ->
-                        runCatching { enumValueOf<StackOperationType>(value) }.getOrNull()
-                    }?.takeIf { it == tool.operationType } ?: tool.operationType,
-                    payloadVersion = item.int("payloadVersion").coerceAtLeast(1),
-                    state = state,
-                    preset = item.string("preset"),
-                    enabled = item.bool("enabled", true),
-                    mask = mask,
-                )
-            }.getOrNull()
-        }.orEmpty()
-        StackProject(
-            projectId,
-            Uri.fromFile(original),
-            manifest.string("title") ?: original.name,
-            operations,
-            manifest.rawDevelop(),
-            manifest.panorama(),
-        )
+    suspend fun load(context: Context, projectId: String): StackProject? = writeMutex.withLock {
+        withContext(Dispatchers.IO) { readProject(context, projectId) }
     }
 
-    suspend fun list(context: Context): List<StackProjectSummary> = withContext(Dispatchers.IO) {
-        root(context).listFiles()?.asSequence()?.filter(File::isDirectory)?.mapNotNull { directory ->
-            val manifest = readManifest(directory) ?: return@mapNotNull null
-            if (!manifest.isSupportedStackSchema()) return@mapNotNull null
-            val original = manifest.string("originalFile")?.let { File(directory, it) }?.takeIf(File::isFile)
-                ?: return@mapNotNull null
-            StackProjectSummary(
-                id = directory.name,
-                uri = Uri.fromFile(original),
-                title = manifest.string("title") ?: original.name,
-                updatedAt = manifest.long("updatedAt", original.lastModified()),
-                rawDevelop = manifest.rawDevelop(),
-                panorama = manifest.panorama(),
+    private fun readProject(context: Context, projectId: String): StackProject? = runCatching {
+        val directory = projectDirectory(context, projectId)
+        val manifest = readManifest(directory) ?: return@runCatching null
+        if (!manifest.isSupportedStackSchema()) return@runCatching null
+        val original = projectOriginal(directory, manifest) ?: return@runCatching null
+        val ids = mutableSetOf<String>()
+        val operations = requireNotNull(manifest.getAsJsonArray("operations")).map { value ->
+            val item = value.asJsonObject
+            val id = requireNotNull(item.string("id"))
+            require(StackArchiveFiles.isProjectId(id) && ids.add(id)) { "Invalid operation ID" }
+            val state = requireNotNull(item.string("state")?.let(::decodeBundle)?.let(editorStateSaver::restore))
+            val mask = item.getAsJsonObject("mask")?.let { maskJson ->
+                val path = requireNotNull(maskJson.string("file"))
+                require(path.startsWith("masks/"))
+                requireNotNull(readStackMask(
+                    StackArchiveFiles.resolve(directory, path),
+                    maskJson.bool("inverted", false), maskJson.float("feather", 0.08f),
+                ))
+            }
+            val tool = enumValueOf<StackTool>(requireNotNull(item.string("tool")))
+            StackOperation(
+                id = id,
+                tool = tool,
+                type = item.string("type")?.let { name ->
+                    runCatching { enumValueOf<StackOperationType>(name) }.getOrNull()
+                }?.takeIf { it == tool.operationType } ?: tool.operationType,
+                payloadVersion = item.int("payloadVersion").coerceAtLeast(1),
+                state = state,
+                preset = item.string("preset"),
+                enabled = item.bool("enabled", true),
+                mask = mask,
             )
-        }?.sortedByDescending(StackProjectSummary::updatedAt)?.toList().orEmpty()
+        }
+        StackProject(projectId, Uri.fromFile(original), manifest.string("title") ?: original.name,
+            operations, manifest.rawDevelop(), manifest.panorama())
+    }.getOrNull()
+
+    private fun projectOriginal(directory: File, manifest: JsonObject): File? {
+        val name = manifest.string("originalFile") ?: return null
+        val file = File(directory, name).canonicalFile
+        return file.takeIf { it.isFile && it.toPath().startsWith(directory.canonicalFile.toPath()) }
+    }
+
+    suspend fun list(context: Context): List<StackProjectSummary> = writeMutex.withLock {
+        withContext(Dispatchers.IO) {
+            root(context).listFiles()?.asSequence()?.filter(File::isDirectory)?.mapNotNull { directory ->
+                runCatching {
+                    if (!StackArchiveFiles.isProjectId(directory.name)) return@runCatching null
+                    val manifest = readManifest(directory) ?: return@runCatching null
+                    if (!manifest.isSupportedStackSchema()) return@runCatching null
+                    val original = projectOriginal(directory, manifest) ?: return@runCatching null
+                    StackProjectSummary(
+                        id = directory.name,
+                        uri = Uri.fromFile(original),
+                        title = manifest.string("title") ?: original.name,
+                        updatedAt = manifest.long("updatedAt", original.lastModified()),
+                        rawDevelop = manifest.rawDevelop(),
+                        panorama = manifest.panorama(),
+                    )
+                }.getOrNull()
+            }?.sortedByDescending(StackProjectSummary::updatedAt)?.toList().orEmpty()
+        }
     }
 
     /**
@@ -5029,54 +5055,57 @@ private object StackProjectStore {
      * the package is the immutable original plus the complete operation stack, masks and the
      * local LUT/overlay assets required to render it again.
      */
-    suspend fun exportArchive(context: Context, projectId: String, destination: Uri): Boolean = withContext(Dispatchers.IO) {
-        runCatching {
-            val directory = projectDirectory(context, projectId)
-            val manifest = readManifest(directory) ?: return@runCatching false
-            val original = manifest.string("originalFile")?.let { File(directory, it) }?.takeIf(File::isFile)
-                ?: return@runCatching false
-            val portableManifest = manifest.deepCopy().apply {
-                addProperty("archiveFormat", "photo-editor-stack-package")
-                addProperty("originalFile", "original/${original.name}")
-                add("archiveAssets", JsonObject().apply {
-                    addProperty("original", "original/${original.name}")
-                    addProperty("operations", "${FOSSIN_PROJECT_MANIFEST_FILE}")
-                    addProperty("masks", "masks/")
-                    addProperty("assets", "assets/")
-                })
-            }
-            portableManifest.getAsJsonArray("operations")?.forEach { value ->
-                val operation = value.asJsonObject
-                val state = operation.string("state")?.let(::decodeBundle)?.let(editorStateSaver::restore)
-                    ?: return@forEach
-                fun portableAsset(uriValue: String?): String? = uriValue?.let { valueToResolve ->
-                    Uri.parse(valueToResolve).path?.let(::File)?.name?.takeIf { name ->
-                        File(directory, "assets/$name").isFile
-                    }?.let { name -> "assets/$name" }
-                }
-                val portableState = state.copy(
-                    lut = null,
-                    lutUri = portableAsset(state.lutUri),
-                    overlayUri = portableAsset(state.overlayUri),
-                )
-                val bundle = with(editorStateSaver) { FossinProjectSaverScope.save(portableState) } ?: return@forEach
-                operation.addProperty("state", encodeBundle(bundle))
-            }
-            context.contentResolver.openOutputStream(destination)?.use { output ->
-                ZipOutputStream(output).use { archive ->
-                    putStackFile(archive, original, "original/${original.name}")
-                    putStackText(archive, gson.toJson(portableManifest), FOSSIN_PROJECT_MANIFEST_FILE)
-                    File(directory, "assets").listFiles()?.filter(File::isFile)?.forEach { asset ->
-                        putStackFile(archive, asset, "assets/${asset.name}")
-                    }
-                    File(directory, "masks").listFiles()?.filter(File::isFile)?.forEach { mask ->
-                        putStackFile(archive, mask, "masks/${mask.name}")
-                    }
-                }
-            } ?: return@runCatching false
-            true
-        }.getOrDefault(false)
+    suspend fun exportArchive(context: Context, projectId: String, destination: Uri): Boolean = writeMutex.withLock {
+        withContext(Dispatchers.IO) {
+            writeArchive(context, projectId, destination)
+        }
     }
+
+    private fun writeArchive(context: Context, projectId: String, destination: Uri): Boolean = runCatching {
+        val directory = projectDirectory(context, projectId)
+        val manifest = readManifest(directory) ?: return@runCatching false
+        val original = projectOriginal(directory, manifest) ?: return@runCatching false
+        val portableManifest = manifest.deepCopy().apply {
+            addProperty("archiveFormat", "photo-editor-stack-package")
+            addProperty("originalFile", "original/${original.name}")
+            add("archiveAssets", JsonObject().apply {
+                addProperty("original", "original/${original.name}")
+                addProperty("operations", "${FOSSIN_PROJECT_MANIFEST_FILE}")
+                addProperty("masks", "masks/")
+                addProperty("assets", "assets/")
+            })
+        }
+        portableManifest.getAsJsonArray("operations")?.forEach { value ->
+            val operation = value.asJsonObject
+            val state = operation.string("state")?.let(::decodeBundle)?.let(editorStateSaver::restore)
+                ?: return@forEach
+            fun portableAsset(uriValue: String?): String? = uriValue?.let { valueToResolve ->
+                Uri.parse(valueToResolve).path?.let(::File)?.name?.takeIf { name ->
+                    File(directory, "assets/$name").isFile
+                }?.let { name -> "assets/$name" }
+            }
+            val portableState = state.copy(
+                lut = null,
+                lutUri = portableAsset(state.lutUri),
+                overlayUri = portableAsset(state.overlayUri),
+            )
+            val bundle = with(editorStateSaver) { FossinProjectSaverScope.save(portableState) } ?: return@forEach
+            operation.addProperty("state", encodeBundle(bundle))
+        }
+        context.contentResolver.openOutputStream(destination)?.use { output ->
+            ZipOutputStream(output).use { archive ->
+                putStackFile(archive, original, "original/${original.name}")
+                putStackText(archive, gson.toJson(portableManifest), FOSSIN_PROJECT_MANIFEST_FILE)
+                File(directory, "assets").listFiles()?.filter(File::isFile)?.forEach { asset ->
+                    putStackFile(archive, asset, "assets/${asset.name}")
+                }
+                File(directory, "masks").listFiles()?.filter(File::isFile)?.forEach { mask ->
+                    putStackFile(archive, mask, "masks/${mask.name}")
+                }
+            }
+        } ?: return@runCatching false
+        true
+    }.getOrDefault(false)
 
     /** Imports a portable stack package without trusting ZIP paths or persisted source URIs. */
     suspend fun importArchive(context: Context, source: Uri): StackProject? = writeMutex.withLock {
@@ -5086,19 +5115,7 @@ private object StackProjectStore {
             runCatching {
                 directory.mkdirs()
                 openUriStream(context, source)?.use { stream ->
-                    ZipInputStream(stream).use { archive ->
-                        var entry = archive.nextEntry
-                        while (entry != null) {
-                            val path = entry.name
-                            if (!entry.isDirectory && isSafeStackArchivePath(path)) {
-                                val output = File(directory, path)
-                                output.parentFile?.mkdirs()
-                                FileOutputStream(output).use { archive.copyTo(it) }
-                            }
-                            archive.closeEntry()
-                            entry = archive.nextEntry
-                        }
-                    }
+                    StackArchiveFiles.extract(stream, directory)
                 } ?: throw FileNotFoundException(source.toString())
 
                 val manifestFile = File(directory, FOSSIN_PROJECT_MANIFEST_FILE)
@@ -5112,14 +5129,24 @@ private object StackProjectStore {
                     throw IllegalArgumentException("Missing original image")
                 }
                 manifest.addProperty("id", importedId)
+                val operationIds = mutableSetOf<String>()
                 manifest.getAsJsonArray("operations")?.forEach { value ->
                     val operation = value.asJsonObject
+                    val operationId = operation.string("id") ?: throw IllegalArgumentException("Missing operation ID")
+                    require(StackArchiveFiles.isProjectId(operationId) && operationIds.add(operationId)) { "Invalid operation ID" }
+                    operation.getAsJsonObject("mask")?.let { mask ->
+                        val path = mask.string("file") ?: throw IllegalArgumentException("Missing mask path")
+                        require(path.startsWith("masks/") && StackArchiveFiles.resolve(directory, path).isFile) { "Invalid mask path" }
+                    }
                     val state = operation.string("state")?.let(::decodeBundle)?.let(editorStateSaver::restore)
                         ?: return@forEach
-                    fun resolveAsset(valueToResolve: String?): String? = valueToResolve
-                        ?.takeIf(::isSafeStackArchivePath)
-                        ?.let { relative -> File(directory, relative).takeIf(File::isFile) }
-                        ?.let { file -> Uri.fromFile(file).toString() }
+                    fun resolveAsset(valueToResolve: String?): String? {
+                        if (valueToResolve == null) return null
+                        require(valueToResolve.startsWith("assets/")) { "Invalid asset path" }
+                        val file = StackArchiveFiles.resolve(directory, valueToResolve)
+                        require(file.isFile) { "Missing project asset" }
+                        return Uri.fromFile(file).toString()
+                    }
                     val restored = state.copy(
                         lut = null,
                         lutUri = resolveAsset(state.lutUri),
@@ -5129,7 +5156,7 @@ private object StackProjectStore {
                     operation.addProperty("state", encodeBundle(bundle))
                 }
                 writeStackText(manifestFile, gson.toJson(manifest))
-                load(context, importedId) ?: throw IllegalArgumentException("Invalid project")
+                readProject(context, importedId) ?: throw IllegalArgumentException("Invalid project")
             }.onFailure { directory.deleteRecursively() }.getOrNull()
         }
     }
@@ -5142,7 +5169,10 @@ private object StackProjectStore {
     }
 
     private fun root(context: Context) = File(context.filesDir, FOSSIN_STACK_PROJECTS_DIRECTORY)
-    private fun projectDirectory(context: Context, id: String) = File(root(context), id)
+    private fun projectDirectory(context: Context, id: String): File {
+        require(StackArchiveFiles.isProjectId(id)) { "Invalid project ID" }
+        return File(root(context), id)
+    }
     private fun readManifest(directory: File): JsonObject? = runCatching {
         JsonParser.parseString(File(directory, FOSSIN_PROJECT_MANIFEST_FILE).readText()).asJsonObject
     }.getOrNull()
@@ -5150,7 +5180,7 @@ private object StackProjectStore {
     private fun copyStackUri(context: Context, source: Uri, destination: File) {
         destination.parentFile?.mkdirs()
         openUriStream(context, source)?.use { input ->
-            FileOutputStream(destination).use(input::copyTo)
+            writeStackFile(destination) { input.copyTo(it) }
         } ?: throw FileNotFoundException(source.toString())
     }
 
@@ -5170,23 +5200,37 @@ private object StackProjectStore {
             android.graphics.Color.argb(alpha, 255, 255, 255)
         }
         Bitmap.createBitmap(pixels, mask.width, mask.height, Bitmap.Config.ARGB_8888).use { bitmap ->
-            FileOutputStream(destination).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            writeStackFile(destination) { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
         }
     }
 
     private fun readStackMask(file: File, inverted: Boolean, feather: Float): StackMask? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        require(bounds.outWidth in 1..STACK_MASK_EDGE && bounds.outHeight in 1..STACK_MASK_EDGE) { "Invalid mask size" }
         val bitmap = BitmapFactory.decodeFile(file.path) ?: return@runCatching null
-        val pixels = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        StackMask(ByteArray(pixels.size) { index -> android.graphics.Color.alpha(pixels[index]).toByte() }, bitmap.width, bitmap.height, inverted, feather)
+        try {
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            StackMask(ByteArray(pixels.size) { index -> android.graphics.Color.alpha(pixels[index]).toByte() }, bitmap.width, bitmap.height, inverted, feather)
+        } finally {
+            bitmap.recycle()
+        }
     }.getOrNull()
 
     private fun writeStackText(destination: File, contents: String) {
-        val temporary = File(destination.parentFile, "${destination.name}.tmp")
-        temporary.writeText(contents)
-        if (!temporary.renameTo(destination)) {
-            destination.delete()
-            check(temporary.renameTo(destination))
+        writeStackFile(destination) { it.write(contents.toByteArray(Charsets.UTF_8)) }
+    }
+
+    private fun writeStackFile(destination: File, write: (FileOutputStream) -> Unit) {
+        val atomic = AtomicFile(destination)
+        val output = atomic.startWrite()
+        try {
+            write(output)
+            atomic.finishWrite(output)
+        } catch (error: Throwable) {
+            atomic.failWrite(output)
+            throw error
         }
     }
 
@@ -5202,16 +5246,7 @@ private object StackProjectStore {
         archive.closeEntry()
     }
 
-    private fun isSafeStackArchivePath(path: String): Boolean {
-        val normalized = path.replace('\\', '/')
-        val allowed = normalized == FOSSIN_PROJECT_MANIFEST_FILE ||
-            normalized.startsWith("original/") ||
-            normalized.startsWith("assets/") ||
-            normalized.startsWith("masks/")
-        return normalized.isNotBlank() && allowed &&
-            !normalized.startsWith('/') &&
-            !normalized.split('/').any { it == ".." || it.isBlank() }
-    }
+    private fun isSafeStackArchivePath(path: String): Boolean = StackArchiveFiles.isSafePath(path)
 
     private fun rawSourceJson(rawDevelop: RawDevelopState?): JsonObject = JsonObject().apply {
         addProperty("kind", if (rawDevelop == null) "raster" else "raw")
@@ -5439,12 +5474,41 @@ private suspend fun renderStackBitmap(
 ): Bitmap = withContext(Dispatchers.Default) {
     val maskCache = StackMaskSofteningCache()
     var current = source
-    operations.filter(StackOperation::enabled).forEach { operation ->
-        val next = renderStackOperation(context, processor, current, operation, maskCache::softened)
-        if (current !== source && current !== next && !current.isRecycled) current.recycle()
-        current = next
+    try {
+        operations.filter(StackOperation::enabled).forEach { operation ->
+            val next = renderStackOperation(context, processor, current, operation, maskCache::softened)
+            if (current !== source && current !== next && !current.isRecycled) current.recycle()
+            current = next
+        }
+        current
+    } catch (error: Throwable) {
+        if (current !== source && !current.isRecycled) current.recycle()
+        throw error
     }
-    current
+}
+
+/** Exports own their decoded original; a failed decode must never substitute the preview. */
+private suspend fun <T> withStackExportBitmap(
+    context: Context,
+    processor: LutImageProcessor,
+    renderMutex: Mutex,
+    uri: Uri,
+    rawDevelop: RawDevelopState?,
+    maxEdge: Int,
+    operations: List<StackOperation>,
+    block: suspend (Bitmap) -> T,
+): T = renderMutex.withLock {
+    var original: Bitmap? = null
+    var output: Bitmap? = null
+    try {
+        original = loadStackSource(context, processor, uri, rawDevelop, maxEdge)?.bitmap
+            ?: throw FileNotFoundException("Could not decode export source")
+        output = renderStackBitmap(context, processor, original, operations)
+        block(output)
+    } finally {
+        output?.takeIf { it !== original && !it.isRecycled }?.recycle()
+        original?.takeIf { !it.isRecycled }?.recycle()
+    }
 }
 
 private suspend fun renderStackOperation(
@@ -5479,7 +5543,6 @@ private class StackPreviewRenderer(
 
     private var source: Bitmap? = null
     private val frames = mutableListOf<Frame>()
-    private val retired = mutableListOf<Bitmap>()
     private val maskCache = StackMaskSofteningCache()
 
     suspend fun render(input: Bitmap, operations: List<StackOperation>): Bitmap = withContext(Dispatchers.Default) {
@@ -5499,26 +5562,16 @@ private class StackPreviewRenderer(
         current
     }
 
-    /** Recycle previous frames only after Compose has switched to the next preview. */
-    fun releaseRetired(keep: Bitmap?) {
-        val iterator = retired.iterator()
-        while (iterator.hasNext()) {
-            val bitmap = iterator.next()
-            if (bitmap !== keep && !bitmap.isRecycled) bitmap.recycle()
-            iterator.remove()
-        }
-    }
-
     fun close() {
-        frames.forEach { frame -> if (!frame.bitmap.isRecycled) frame.bitmap.recycle() }
         frames.clear()
-        releaseRetired(null)
         maskCache.clear()
         source = null
     }
 
     private fun invalidateFrom(index: Int) {
-        while (frames.size > index) retired += frames.removeAt(frames.lastIndex).bitmap
+        // Preview frames are borrowed by Compose and the 360° view. Updating state does not
+        // finish their draw; release our references and let Bitmap's GC own that lifetime.
+        while (frames.size > index) frames.removeAt(frames.lastIndex)
     }
 }
 
@@ -5736,6 +5789,20 @@ private fun emptyStackMask(bitmap: Bitmap): StackMask {
     return StackMask(ByteArray(width * height), width, height)
 }
 
+/** Keep edits and pending tools across Activity recreation without putting masks in a Bundle. */
+private class StackEditorSession : ViewModel() {
+    val initialized = mutableStateOf(false)
+    val panorama = mutableStateOf<Panorama360Metadata?>(null)
+    val rawDevelop = mutableStateOf<RawDevelopState?>(null)
+    val operations = mutableStateOf<List<StackOperation>>(emptyList())
+    val undoStack = mutableStateOf<List<List<StackOperation>>>(emptyList())
+    val redoStack = mutableStateOf<List<List<StackOperation>>>(emptyList())
+    val activeTool = mutableStateOf<StackTool?>(null)
+    val draft = mutableStateOf<StackOperation?>(null)
+    val rawDraft = mutableStateOf<RawDevelopState?>(null)
+    val editingOperationId = mutableStateOf<String?>(null)
+}
+
 @Composable
 private fun FossinStackEditor(
     initialUri: Uri?,
@@ -5747,28 +5814,31 @@ private fun FossinStackEditor(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val session: StackEditorSession = viewModel(factory = viewModelFactory { initializer { StackEditorSession() } })
+    var sessionInitialized by session.initialized
     var showingHall by rememberSaveable { mutableStateOf(initialUri == null) }
     var sourceUri by rememberSaveable { mutableStateOf<Uri?>(initialUri) }
     var source by remember { mutableStateOf<Bitmap?>(null) }
     var rendered by remember { mutableStateOf<Bitmap?>(null) }
-    var panorama by remember { mutableStateOf<Panorama360Metadata?>(null) }
+    var panorama by session.panorama
     var showPanoramaViewer by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var panoramaGeometryTool by remember { mutableStateOf<StackTool?>(null) }
-    var rawDevelop by remember { mutableStateOf<RawDevelopState?>(null) }
+    var rawDevelop by session.rawDevelop
     var rawExportSize by rememberSaveable { mutableStateOf(rawExportSizeFor(preferences.rawExportMaxEdge)) }
     var loadedSourceKey by remember { mutableStateOf<String?>(null) }
     var projectId by rememberSaveable { mutableStateOf<String?>(null) }
-    var operations by remember { mutableStateOf<List<StackOperation>>(emptyList()) }
-    var undoStack by remember { mutableStateOf<List<List<StackOperation>>>(emptyList()) }
-    var redoStack by remember { mutableStateOf<List<List<StackOperation>>>(emptyList()) }
-    var activeTool by remember { mutableStateOf<StackTool?>(null) }
-    var draft by remember { mutableStateOf<StackOperation?>(null) }
-    var rawDraft by remember { mutableStateOf<RawDevelopState?>(null) }
+    var operations by session.operations
+    var undoStack by session.undoStack
+    var redoStack by session.redoStack
+    var activeTool by session.activeTool
+    var draft by session.draft
+    var rawDraft by session.rawDraft
     var rawParameterKey by remember { mutableStateOf<String?>(null) }
     var showRawParameters by remember { mutableStateOf(false) }
     var gestureIndicator by remember { mutableStateOf<Offset?>(null) }
-    var editingOperationId by remember { mutableStateOf<String?>(null) }
+    var editingOperationId by session.editingOperationId
     var activeParameterKey by remember { mutableStateOf<String?>(null) }
     var showParameters by remember { mutableStateOf(false) }
     var showOriginal by remember { mutableStateOf(false) }
@@ -5787,6 +5857,7 @@ private fun FossinStackEditor(
     var isRendering by remember { mutableStateOf(false) }
     var isLoadingSource by remember { mutableStateOf(false) }
     var isExporting by remember { mutableStateOf(false) }
+    var isLeaving by remember { mutableStateOf(false) }
     var builtIns by remember { mutableStateOf<List<LutChoice>>(emptyList()) }
     var recentTools by remember { mutableStateOf(StackToolUsageStore.recent(context)) }
     var favoriteTools by remember { mutableStateOf(StackToolUsageStore.favorites(context)) }
@@ -5870,23 +5941,42 @@ private fun FossinStackEditor(
         showRawParameters = false
     }
     fun leaveEditor() {
+        if (isLeaving || isExporting) return
         if (draft != null || rawDraft != null) {
             showExitDialog = true
             return
         }
-        if (initialUri != null) onFinish() else {
-            source = null
-            rendered = null
-            sourceUri = null
-            projectId = null
-            rawDevelop = null
-            panorama = null
-            showPanoramaViewer = false
-            loadedSourceKey = null
-            operations = emptyList()
-            undoStack = emptyList()
-            redoStack = emptyList()
-            showingHall = true
+        val id = projectId
+        val uri = sourceUri
+        val savedOperations = operations
+        val savedRaw = rawDevelop
+        val savedPanorama = panorama
+        val hasSource = source != null
+        isLeaving = true
+        scope.launch {
+            try {
+                if (id != null && uri != null && hasSource &&
+                    !StackProjectStore.save(context, id, uri, savedOperations, savedRaw, savedPanorama)) {
+                    Toast.makeText(context, R.string.fossin_project_save_failed, Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                if (initialUri != null) onFinish() else {
+                    source = null
+                    rendered = null
+                    sourceUri = null
+                    projectId = null
+                    rawDevelop = null
+                    panorama = null
+                    showPanoramaViewer = false
+                    loadedSourceKey = null
+                    operations = emptyList()
+                    undoStack = emptyList()
+                    redoStack = emptyList()
+                    showingHall = true
+                }
+            } finally {
+                isLeaving = false
+            }
         }
     }
 
@@ -5904,6 +5994,7 @@ private fun FossinStackEditor(
             undoStack = emptyList()
             redoStack = emptyList()
             source = null
+            rendered = null
             showingHall = false
         }
     }
@@ -5961,65 +6052,60 @@ private fun FossinStackEditor(
         }
     }
     fun exportImage(uri: Uri, format: StackExportImageFormat) {
-        val exportedSource = source ?: return
+        if (source == null || isExporting || isLeaving) return
         val exportedOperations = operations
-        val exportProjectId = projectId
-        val exportSourceUri = sourceUri
+        val exportProjectId = projectId ?: return
+        val exportSourceUri = sourceUri ?: return
         val exportRawDevelop = rawDevelop
+        val exportPanorama = panorama
+        val exportPreferences = preferences
         val exportMaxEdge = if (exportRawDevelop == null) preferences.exportMaxEdge else rawExportSize.maxEdge
         val mode = exportMode
+        isExporting = true
         scope.launch {
-            isExporting = true
-            if (exportProjectId != null && exportSourceUri != null) {
-                StackProjectStore.save(context, exportProjectId, exportSourceUri, exportedOperations, exportRawDevelop, panorama)
-            }
-            val fullSource = exportSourceUri?.let { sourceToRender ->
-                runCatching {
-                    renderMutex.withLock {
-                        loadStackSource(context, processor, sourceToRender, exportRawDevelop, exportMaxEdge)?.bitmap
+            try {
+                check(StackProjectStore.save(context, exportProjectId, exportSourceUri, exportedOperations, exportRawDevelop, exportPanorama))
+                val saved = withStackExportBitmap(context, processor, renderMutex, exportSourceUri, exportRawDevelop, exportMaxEdge, exportedOperations) { output ->
+                    val projection = exportPanorama?.takeIf {
+                        output.width >= output.height * 1.95f &&
+                            exportedOperations.none { operation -> operation.enabled && operation.tool.isGlobalGeometry }
+                    }?.forExport(output.width, output.height)
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { stream ->
+                            when (format) {
+                                StackExportImageFormat.Jpeg -> Panorama360.writeJpeg(
+                                    context, output, stream, exportPreferences.jpegQuality, projection,
+                                    sourceUri = exportSourceUri, metadataPolicy = exportPreferences.metadata,
+                                )
+                                StackExportImageFormat.Png -> output.compress(Bitmap.CompressFormat.PNG, 100, stream)
+                            }
+                        } == true
                     }
-                }.getOrNull()
-            } ?: if (exportRawDevelop == null) exportedSource else null
-            // Never silently write a preview-sized substitute when a requested RAW export
-            // cannot be developed at the selected output size.
-            val output = fullSource?.let { sourceBitmap -> runCatching {
-                renderMutex.withLock { renderStackBitmap(context, processor, sourceBitmap, exportedOperations) }
-            }.getOrNull() }
-            val projection = output?.let { candidate ->
-                panorama?.takeIf {
-                    candidate.width >= candidate.height * 1.95f &&
-                        exportedOperations.none { operation -> operation.enabled && operation.tool.isGlobalGeometry }
-                }?.forExport(candidate.width, candidate.height)
-            }
-            val saved = output != null && context.contentResolver.openOutputStream(uri)?.use { stream ->
-                when (format) {
-                    StackExportImageFormat.Jpeg -> Panorama360.writeJpeg(
-                        context, output, stream, preferences.jpegQuality, projection,
-                        sourceUri = exportSourceUri,
-                        metadataPolicy = preferences.metadata,
-                    )
-                    // PNG is deliberately metadata-free. JPEG remains the export format for
-                    // EXIF and 360° XMP preservation.
-                    StackExportImageFormat.Png -> output.compress(Bitmap.CompressFormat.PNG, 100, stream)
                 }
-            } == true
-            if (output != null && output !== exportedSource && output !== fullSource && !output.isRecycled) output.recycle()
-            fullSource?.takeIf { it !== exportedSource && !it.isRecycled }?.recycle()
-            isExporting = false
-            Toast.makeText(context, if (saved) R.string.fossin_export_done else R.string.fossin_export_failed, Toast.LENGTH_LONG).show()
-            if (saved) FossinLibraryStore.record(context, uri, FossinLibraryKind.Edited)
-            if (saved && mode == StackExportMode.PhotoOnly && exportProjectId != null) {
-                StackProjectStore.delete(context, exportProjectId)
-                source = null
-                rendered = null
-                sourceUri = null
-                projectId = null
-                rawDevelop = null
-                loadedSourceKey = null
-                operations = emptyList()
-                undoStack = emptyList()
-                redoStack = emptyList()
-                showingHall = true
+                check(saved)
+                FossinLibraryStore.record(context, uri, FossinLibraryKind.Edited)
+                if (mode == StackExportMode.PhotoOnly && projectId == exportProjectId) {
+                    StackProjectStore.delete(context, exportProjectId)
+                    source = null
+                    rendered = null
+                    sourceUri = null
+                    projectId = null
+                    rawDevelop = null
+                    panorama = null
+                    showPanoramaViewer = false
+                    loadedSourceKey = null
+                    operations = emptyList()
+                    undoStack = emptyList()
+                    redoStack = emptyList()
+                    showingHall = true
+                }
+                Toast.makeText(context, R.string.fossin_export_done, Toast.LENGTH_LONG).show()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Toast.makeText(context, R.string.fossin_export_failed, Toast.LENGTH_LONG).show()
+            } finally {
+                isExporting = false
             }
         }
     }
@@ -6035,53 +6121,64 @@ private fun FossinStackEditor(
             val uriToSave = sourceUri ?: return@let
             val operationsToSave = operations
             val rawDevelopToSave = rawDevelop
+            val panoramaToSave = panorama
+            if (isExporting || isLeaving) return@let
+            isExporting = true
             scope.launch {
-                isExporting = true
-                val saved = StackProjectStore.save(context, id, uriToSave, operationsToSave, rawDevelopToSave, panorama)
-                val archived = saved && StackProjectStore.exportArchive(context, id, uri)
-                isExporting = false
-                Toast.makeText(context, if (archived) R.string.fossin_export_package_done else R.string.fossin_export_package_failed, Toast.LENGTH_LONG).show()
+                try {
+                    val saved = StackProjectStore.save(context, id, uriToSave, operationsToSave, rawDevelopToSave, panoramaToSave)
+                    val archived = saved && StackProjectStore.exportArchive(context, id, uri)
+                    Toast.makeText(context, if (archived) R.string.fossin_export_package_done else R.string.fossin_export_package_failed, Toast.LENGTH_LONG).show()
+                } finally {
+                    isExporting = false
+                }
             }
         }
     }
     fun shareEditedImage() {
-        val previewSource = source ?: return
+        if (source == null || isExporting || isLeaving) return
         val sharedOperations = operations
-        val uriToShare = sourceUri
+        val uriToShare = sourceUri ?: return
         val rawDevelopToShare = rawDevelop
+        val panoramaToShare = panorama
+        val sharePreferences = preferences
+        val shareMaxEdge = if (rawDevelopToShare == null) preferences.exportMaxEdge else rawExportSize.maxEdge
+        isExporting = true
         scope.launch {
-            isExporting = true
-            var fullSource: Bitmap? = null
-            var output: Bitmap? = null
             try {
-                fullSource = uriToShare?.let { loadStackSource(context, processor, it, rawDevelopToShare, 4096)?.bitmap } ?: previewSource
-                output = renderMutex.withLock { renderStackBitmap(context, processor, fullSource!!, sharedOperations) }
-                val shareDirectory = File(context.cacheDir, "shared").apply { mkdirs() }
-                val shareFile = File(shareDirectory, "photo-editor-${System.currentTimeMillis()}.jpg")
-                val projection = output?.let { candidate ->
-                    panorama?.takeIf {
-                        candidate.width >= candidate.height * 1.95f &&
+                val shareFile = withStackExportBitmap(context, processor, renderMutex, uriToShare, rawDevelopToShare, shareMaxEdge, sharedOperations) { output ->
+                    val projection = panoramaToShare?.takeIf {
+                        output.width >= output.height * 1.95f &&
                             sharedOperations.none { operation -> operation.enabled && operation.tool.isGlobalGeometry }
-                    }?.forExport(candidate.width, candidate.height)
+                    }?.forExport(output.width, output.height)
+                    withContext(Dispatchers.IO) {
+                        val shareDirectory = File(context.cacheDir, "shared").apply { mkdirs() }
+                        val file = File.createTempFile("photo-editor-", ".jpg", shareDirectory)
+                        try {
+                            check(FileOutputStream(file).use { stream ->
+                                Panorama360.writeJpeg(
+                                    context, output, stream, sharePreferences.jpegQuality, projection,
+                                    sourceUri = uriToShare, metadataPolicy = sharePreferences.metadata,
+                                )
+                            })
+                            file
+                        } catch (error: Throwable) {
+                            file.delete()
+                            throw error
+                        }
+                    }
                 }
-                check(FileOutputStream(shareFile).use { stream ->
-                    Panorama360.writeJpeg(
-                        context, output!!, stream, preferences.jpegQuality, projection,
-                        sourceUri = uriToShare,
-                        metadataPolicy = preferences.metadata,
-                    )
-                })
                 val shareUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", shareFile)
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                     type = "image/jpeg"
                     putExtra(Intent.EXTRA_STREAM, shareUri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }, null))
-            } catch (_: Throwable) {
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
                 Toast.makeText(context, R.string.fossin_share_failed, Toast.LENGTH_LONG).show()
             } finally {
-                output?.takeIf { it !== previewSource && it !== fullSource && !it.isRecycled }?.recycle()
-                fullSource?.takeIf { it !== previewSource && !it.isRecycled }?.recycle()
                 isExporting = false
             }
         }
@@ -6089,9 +6186,53 @@ private fun FossinStackEditor(
 
     DisposableEffect(processor, previewRenderer) {
         onDispose {
-            previewRenderer.close()
-            processor.release()
+            CoroutineScope(Dispatchers.Main.immediate).launch {
+                renderMutex.withLock {
+                    previewRenderer.close()
+                    processor.release()
+                }
+            }
         }
+    }
+    LaunchedEffect(Unit) {
+        if (!sessionInitialized) {
+            val restoredId = projectId
+            if (restoredId != null) {
+                val project = StackProjectStore.load(context, restoredId)
+                if (project != null) {
+                    sourceUri = project.uri
+                    operations = project.operations
+                    rawDevelop = project.rawDevelop
+                    panorama = project.panorama
+                } else {
+                    // Do not overwrite an existing project with an empty stack if restore fails.
+                    projectId = null
+                    sourceUri = null
+                    showingHall = true
+                    Toast.makeText(context, R.string.fossin_project_restore_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+            sessionInitialized = true
+        }
+    }
+    val saveOnStop by rememberUpdatedState(newValue = {
+        val id = projectId
+        val uri = sourceUri
+        if (sessionInitialized && source != null && id != null && uri != null && !isExporting) {
+            val snapshot = operations
+            val snapshotRaw = rawDevelop
+            val snapshotPanorama = panorama
+            lifecycleOwner.lifecycleScope.launch(NonCancellable) {
+                StackProjectStore.save(context.applicationContext, id, uri, snapshot, snapshotRaw, snapshotPanorama)
+            }
+        }
+    })
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) saveOnStop()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(Unit) {
         builtIns = withContext(Dispatchers.IO) {
@@ -6111,7 +6252,8 @@ private fun FossinStackEditor(
             operation.enabled && operation.tool.isExpensivePreviewOperation
         },
     )
-    LaunchedEffect(sourceUri, sourceDevelop, previewMaxEdge) {
+    LaunchedEffect(sourceUri, sourceDevelop, previewMaxEdge, sessionInitialized) {
+        if (!sessionInitialized) return@LaunchedEffect
         val uri = sourceUri ?: return@LaunchedEffect
         val expectedKey = "${uri}:${sourceDevelop}:$previewMaxEdge"
         if (source != null && loadedSourceKey == expectedKey) return@LaunchedEffect
@@ -6124,6 +6266,10 @@ private fun FossinStackEditor(
             // the preview renderer prevents a rapid RAW gesture from starting competing develops;
             // cancelled, superseded values stop while waiting for the lock.
             renderMutex.withLock { loadStackSource(context, processor, uri, sourceDevelop, maxEdge = previewMaxEdge) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
         } finally {
             isLoadingSource = false
         }
@@ -6178,12 +6324,15 @@ private fun FossinStackEditor(
             }
         }
     }
-    LaunchedEffect(projectId, sourceUri, source, operations, rawDevelop, panorama) {
+    LaunchedEffect(projectId, sourceUri, source, operations, rawDevelop, panorama, sessionInitialized, isExporting, isLeaving) {
+        if (!sessionInitialized || isExporting || isLeaving) return@LaunchedEffect
         val id = projectId ?: return@LaunchedEffect
         val uri = sourceUri ?: return@LaunchedEffect
         if (source == null) return@LaunchedEffect
         delay(350)
-        StackProjectStore.save(context, id, uri, operations, rawDevelop, panorama)
+        if (!StackProjectStore.save(context, id, uri, operations, rawDevelop, panorama)) {
+            Toast.makeText(context, R.string.fossin_project_save_failed, Toast.LENGTH_LONG).show()
+        }
     }
 
     val visibleOperations = draft?.let { pending ->
@@ -6195,7 +6344,6 @@ private fun FossinStackEditor(
         try {
             val next = renderMutex.withLock { previewRenderer.render(input, visibleOperations) }
             rendered = next
-            previewRenderer.releaseRetired(next)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Throwable) {
@@ -6220,7 +6368,11 @@ private fun FossinStackEditor(
             onOpenSettings = { showSettings = true },
             onOpenProject = { summary ->
                 scope.launch {
-                    val project = StackProjectStore.load(context, summary.id) ?: return@launch
+                    val project = StackProjectStore.load(context, summary.id)
+                    if (project == null) {
+                        Toast.makeText(context, R.string.fossin_project_restore_failed, Toast.LENGTH_LONG).show()
+                        return@launch
+                    }
                     source = null
                     rendered = null
                     sourceUri = project.uri
@@ -6830,6 +6982,14 @@ private fun FossinStackEditor(
                     }) { Text("Convert and continue") } },
                     dismissButton = { TextButton(onClick = { panoramaGeometryTool = null }) { Text("Keep 360°") } },
                 )
+            }
+            if (isExporting || isLeaving) {
+                // Keep the snapshot stable until saving/exporting finishes, including PhotoOnly.
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.15f)).pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                    }
+                })
             }
         }
     }

@@ -93,10 +93,8 @@ import me.saket.telephoto.zoomable.ZoomSpec
 
 import androidx.compose.ui.viewinterop.AndroidView
 import android.view.LayoutInflater
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.common.MediaItem
+import androidx.media3.transformer.CompositionPlayer
 import androidx.media3.common.Player
-import androidx.media3.common.VideoFrameProcessor
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.hinnka.mycamera.lut.VideoLutEffect
@@ -596,10 +594,11 @@ fun GalleryEditScreen(
         containerColor = Color.Black,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         modifier = modifier
-    ) {
+    ) { contentPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(contentPadding)
                 .onSizeChanged { viewportSize = it }
                 .animateContentSize()
         ) {
@@ -2227,7 +2226,12 @@ private fun <T> SegmentedControl(
     }
 }
 
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@androidx.annotation.OptIn(
+    markerClass = [
+        androidx.media3.common.util.UnstableApi::class,
+        androidx.media3.common.util.ExperimentalApi::class,
+    ]
+)
 @Composable
 private fun VideoEditPlayer(
     photo: MediaData,
@@ -2242,10 +2246,18 @@ private fun VideoEditPlayer(
     
     PLog.d("VideoEditPlayer", "VideoEditPlayer composable recomposing/initializing. photoId: ${photo.id}, mediaUri: $mediaUri")
 
-    var isPlayerActive by remember { mutableStateOf(false) }
-    LaunchedEffect(photo.id) {
+    var durationUs by remember(photo.id, mediaUri) { mutableStateOf<Long?>(null) }
+    var previewFailed by remember(photo.id, mediaUri) { mutableStateOf(false) }
+    LaunchedEffect(photo.id, mediaUri, photo.durationMs) {
         delay(150) // Wait for the transitions to complete and EGL context release
-        isPlayerActive = true
+        try {
+            durationUs = videoEditDurationUs(context, mediaUri, photo.durationMs)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            PLog.e("VideoEditPlayer", "Cannot read video duration", error)
+            previewFailed = true
+        }
     }
 
     val videoLutEffect = remember {
@@ -2253,60 +2265,61 @@ private fun VideoEditPlayer(
         VideoLutEffect(lutConfig, recipeParams)
     }
     
-    val exoPlayer = remember(photo.id, mediaUri, isPlayerActive) {
-        if (!isPlayerActive) return@remember null
-        PLog.d("VideoEditPlayer", "Re-creating loopable ExoPlayer instance for video preview.")
-        ExoPlayer.Builder(context, VideoEditRenderersFactory(context)).build().apply {
-            setMediaItem(MediaItem.fromUri(mediaUri))
-            repeatMode = Player.REPEAT_MODE_ONE
-            setVideoEffects(listOf(videoLutEffect))
-            prepare()
-            playWhenReady = true
-            
-            addListener(object : Player.Listener {
-                override fun onPlaybackStateChanged(state: Int) {
-                    PLog.d("VideoEditPlayer", "ExoPlayer state changed: $state")
-                }
-                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    PLog.e("VideoEditPlayer", "ExoPlayer encountered playback error!", error)
-                }
-            })
-        }
+    val previewPlayer = remember(photo.id, mediaUri, durationUs) {
+        val duration = durationUs ?: return@remember null
+        val composition = videoEditComposition(mediaUri, duration, videoLutEffect)
+        CompositionPlayer.Builder(context)
+            .experimentalSetEnableReplayableCache(true)
+            .build().apply {
+                addListener(object : Player.Listener {
+                    override fun onPlaybackStateChanged(state: Int) {
+                        PLog.d("VideoEditPlayer", "CompositionPlayer state changed: $state")
+                    }
+                    override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        PLog.e("VideoEditPlayer", "Video preview failed", error)
+                        previewFailed = true
+                    }
+                })
+                setComposition(composition)
+                // A composition is repeated as a whole; REPEAT_MODE_ONE is unsupported.
+                repeatMode = Player.REPEAT_MODE_ALL
+                prepare()
+                playWhenReady = true
+            }
     }
 
-    LaunchedEffect(lutConfig, recipeParams, exoPlayer) {
+    LaunchedEffect(lutConfig, recipeParams, previewPlayer) {
         PLog.d("VideoEditPlayer", "Updating VideoLutEffect with lutConfig: ${lutConfig?.title}, recipeParams: ${recipeParams != null}")
         videoLutEffect.update(lutConfig, recipeParams)
 
-        // A paused player does not submit another frame to the GL effect pipeline. REDRAW asks the
-        // Media3 video graph to process its retained frame again without seeking or changing the
-        // playback state, so the controller stays hidden and the new LUT is visible immediately.
-        if (exoPlayer != null && !exoPlayer.playWhenReady) {
-            exoPlayer.setVideoEffects(VideoFrameProcessor.REDRAW)
+        // Reprocess the retained frame without seeking or resuming paused playback.
+        if (previewPlayer != null && !previewPlayer.playWhenReady) {
+            previewPlayer.experimentalRedrawLastFrame()
         }
     }
 
-    DisposableEffect(exoPlayer) {
+    DisposableEffect(previewPlayer) {
         onDispose {
-            if (exoPlayer != null) {
-                PLog.d("VideoEditPlayer", "Disposing loopable ExoPlayer.")
-                exoPlayer.release()
-            }
+            previewPlayer?.release()
         }
     }
 
-    if (exoPlayer != null) {
+    if (previewFailed) {
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.video_preview_failed), color = Color.White)
+        }
+    } else if (previewPlayer != null) {
         AndroidView(
             factory = {
                 PLog.d("VideoEditPlayer", "Creating PlayerView factory.")
                 LayoutInflater.from(context).inflate(R.layout.view_motion_photo_player, null) as PlayerView
             },
             update = {
-                PLog.d("VideoEditPlayer", "Updating PlayerView with ExoPlayer.")
+                PLog.d("VideoEditPlayer", "Updating PlayerView with CompositionPlayer.")
                 it.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 it.useController = true
                 it.controllerAutoShow = true
-                it.player = exoPlayer
+                it.player = previewPlayer
                 it.visibility = android.view.View.VISIBLE
             },
             modifier = modifier.autoRotate(matchParentSize = true)

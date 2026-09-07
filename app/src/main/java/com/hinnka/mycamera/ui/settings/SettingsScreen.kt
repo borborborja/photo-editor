@@ -500,6 +500,7 @@ fun SettingsScreen(
     }
 
     val context = androidx.compose.ui.platform.LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val depthModelState by remember(context.applicationContext) {
         DepthModelManager.observe(context)
     }.collectAsState()
@@ -598,21 +599,21 @@ fun SettingsScreen(
                     importedDcps.size == 1 && failedCount == 0 -> {
                         android.widget.Toast.makeText(
                             context,
-                            context.getString(R.string.raw_dcp_import_success, importedDcps.first().getName()),
+                            resources.getString(R.string.raw_dcp_import_success, importedDcps.first().getName()),
                             android.widget.Toast.LENGTH_SHORT
                         ).show()
                     }
                     importedDcps.isNotEmpty() && failedCount == 0 -> {
                         android.widget.Toast.makeText(
                             context,
-                            context.getString(R.string.raw_dcp_import_success_count, importedDcps.size),
+                            resources.getString(R.string.raw_dcp_import_success_count, importedDcps.size),
                             android.widget.Toast.LENGTH_SHORT
                         ).show()
                     }
                     importedDcps.isNotEmpty() -> {
                         android.widget.Toast.makeText(
                             context,
-                            context.getString(R.string.raw_dcp_import_partial, importedDcps.size, failedCount),
+                            resources.getString(R.string.raw_dcp_import_partial, importedDcps.size, failedCount),
                             android.widget.Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -638,7 +639,7 @@ fun SettingsScreen(
                 when {
                     importedProfiles.size == 1 && failedCount == 0 -> android.widget.Toast.makeText(
                         context,
-                        context.getString(
+                        resources.getString(
                             R.string.raw_noise_profile_import_success,
                             profileName(importedProfiles.first()),
                         ),
@@ -646,7 +647,7 @@ fun SettingsScreen(
                     ).show()
                     importedProfiles.isNotEmpty() && failedCount == 0 -> android.widget.Toast.makeText(
                         context,
-                        context.getString(
+                        resources.getString(
                             R.string.raw_noise_profile_import_success_count,
                             importedProfiles.size,
                         ),
@@ -654,7 +655,7 @@ fun SettingsScreen(
                     ).show()
                     importedProfiles.isNotEmpty() -> android.widget.Toast.makeText(
                         context,
-                        context.getString(
+                        resources.getString(
                             R.string.raw_noise_profile_import_partial,
                             importedProfiles.size,
                             failedCount,

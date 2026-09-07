@@ -142,7 +142,8 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="RECENT"
+                    android:text="@string/fossin_tool_category_recent"
+                    android:textAllCaps="true"
                     android:textColor="@color/widget_text_secondary"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -168,4 +169,3 @@
     </LinearLayout>
 
 </LinearLayout>
-

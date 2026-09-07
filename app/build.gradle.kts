@@ -130,6 +130,11 @@ android {
         buildConfig = true
     }
 
+    testOptions.unitTests.all {
+        it.systemProperty("photeditor.resourcesDir", file("src/main/res").absolutePath)
+        it.inputs.dir("src/main/res")
+    }
+
     sourceSets {
         getByName("samsung") {
             java {
@@ -211,6 +216,8 @@ dependencies {
     implementation(libs.media3.transformer)
 
     testImplementation(libs.junit)
+    // Exercise Android bitmap/EXIF decoding on the JVM without installing over a user's app.
+    testImplementation("org.robolectric:robolectric:4.14.1")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

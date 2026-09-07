@@ -2,7 +2,7 @@ package com.hinnka.mycamera.raw
 
 import android.opengl.GLES30
 import android.opengl.GLES31
-import android.util.Half
+import com.hinnka.mycamera.utils.halfBitsToFloat
 import com.hinnka.mycamera.utils.LargeDirectBuffer
 import com.hinnka.mycamera.utils.PLog
 import java.nio.ByteBuffer
@@ -693,7 +693,7 @@ internal class DemosaicNoisePropagationCalibrator(
                 val pixelOffset =
                     (sourceY * ATLAS_WIDTH + sourceX) * 4 * Short.SIZE_BYTES
                 for (channel in 0 until 3) {
-                    val value = Half.toFloat(
+                    val value = halfBitsToFloat(
                         rgba.getShort(pixelOffset + channel * Short.SIZE_BYTES),
                     ) * calculationWb[channel]
                     workspace.workingRgb[channel][sampleIndex] = value

@@ -1,6 +1,6 @@
 package com.hinnka.mycamera.raw
 
-import android.util.Half
+import com.hinnka.mycamera.utils.halfBitsToFloat
 import com.hinnka.mycamera.BuildConfig
 import com.hinnka.mycamera.utils.PLog
 import java.io.File
@@ -272,7 +272,7 @@ data class DngProfileGainTableMap(
                         gainMin + value.toFloat() / 65535f * (gainMax - gainMin)
                     }
 
-                    DATA_TYPE_FLOAT16 -> Half.toFloat(buffer.short)
+                    DATA_TYPE_FLOAT16 -> halfBitsToFloat(buffer.short)
                     else -> buffer.float
                 }.takeIf { value ->
                     value.isFinite() && value in MIN_GAIN_VALUE..MAX_GAIN_VALUE

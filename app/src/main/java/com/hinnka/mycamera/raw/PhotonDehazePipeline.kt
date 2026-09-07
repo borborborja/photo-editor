@@ -1,7 +1,7 @@
 package com.hinnka.mycamera.raw
 
 import android.opengl.GLES30
-import android.util.Half
+import com.hinnka.mycamera.utils.halfBitsToFloat
 import com.hinnka.mycamera.processor.PhotonDehazeTuning
 import com.hinnka.mycamera.utils.DirectBufferAllocator
 import com.hinnka.mycamera.utils.PLog
@@ -208,9 +208,9 @@ internal class PhotonDehazePipeline(
         for (pixel in 0 until pixelCount) {
             val offset = pixel * 4
             histogram.addLinearRgb(
-                Half.toFloat(half.get(offset)),
-                Half.toFloat(half.get(offset + 1)),
-                Half.toFloat(half.get(offset + 2)),
+                halfBitsToFloat(half.get(offset)),
+                halfBitsToFloat(half.get(offset + 1)),
+                halfBitsToFloat(half.get(offset + 2)),
             )
         }
         return histogram.estimateCurve(tuning)

@@ -30,7 +30,9 @@ class DngPhotonPercentileTest {
             exposureGain = 2.3f,
             parameters = PhotonLocalToneMappingParameters(
                 localLaplacianDetailExponent = 1f,
-                targetDynamicRange = 1_000_000f,
+                // Exact black is floored at SOURCE_EPSILON (~2e-16) for the adaptive
+                // edge slope, so 1e6 still compresses this input and is not an identity.
+                targetDynamicRange = 1e20f,
             ),
         )
 

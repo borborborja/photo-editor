@@ -8,7 +8,7 @@ import android.opengl.EGLDisplay
 import android.opengl.EGLSurface
 import android.opengl.GLES30
 import android.opengl.GLES31
-import android.util.Half
+import com.hinnka.mycamera.utils.halfBitsToFloat
 import com.hinnka.mycamera.camera.MultiFrameConfig
 import com.hinnka.mycamera.model.SafeImage
 import com.hinnka.mycamera.raw.MgcSpatialStrengthMap
@@ -2692,8 +2692,8 @@ internal class GlesMgcRawSpatialStacker(
             var reciprocalSum = 0.0
             var sampleCount = 0.0
             for (index in 0 until reducedWidth * reducedHeight) {
-                reciprocalSum += Half.toFloat(values.get(index * 2)).toDouble()
-                sampleCount += Half.toFloat(values.get(index * 2 + 1)).toDouble()
+                reciprocalSum += halfBitsToFloat(values.get(index * 2)).toDouble()
+                sampleCount += halfBitsToFloat(values.get(index * 2 + 1)).toDouble()
             }
             check(
                 reciprocalSum.isFinite() && sampleCount.isFinite() &&

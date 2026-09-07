@@ -1166,4 +1166,5 @@
     <string name="preset_import_partial">已匯入 %1$d 個預設，%2$d 個失敗</string>
     <string name="preset_export_success">預設匯出成功</string>
     <string name="preset_export_failed">預設匯出失敗</string>
+    <string name="video_preview_failed">無法載入影片預覽。</string>
 </resources>

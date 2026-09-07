@@ -1,6 +1,5 @@
 package com.hinnka.mycamera.raw
 
-import android.R
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.params.ColorSpaceTransform

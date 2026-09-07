@@ -6,7 +6,7 @@ import android.opengl.EGL14
 import android.opengl.GLES30
 import android.opengl.GLUtils
 import android.os.SystemClock
-import android.util.Half
+import com.hinnka.mycamera.utils.halfBitsToFloat
 import com.hinnka.mycamera.lut.GlUtils
 import com.hinnka.mycamera.lut.Shaders
 import com.hinnka.mycamera.ml.RelativeDepthMap
@@ -620,10 +620,10 @@ class OglBokehProcessor {
                 val blue: Float
                 val alpha: Float
                 if (halfPixels != null) {
-                    red = Half.toFloat(halfPixels.get(channelOffset))
-                    green = Half.toFloat(halfPixels.get(channelOffset + 1))
-                    blue = Half.toFloat(halfPixels.get(channelOffset + 2))
-                    alpha = Half.toFloat(halfPixels.get(channelOffset + 3))
+                    red = halfBitsToFloat(halfPixels.get(channelOffset))
+                    green = halfBitsToFloat(halfPixels.get(channelOffset + 1))
+                    blue = halfBitsToFloat(halfPixels.get(channelOffset + 2))
+                    alpha = halfBitsToFloat(halfPixels.get(channelOffset + 3))
                 } else {
                     red = (buffer.get(channelOffset).toInt() and 0xff) / 255.0f
                     green = (buffer.get(channelOffset + 1).toInt() and 0xff) / 255.0f
@@ -647,7 +647,7 @@ class OglBokehProcessor {
 
             if (halfPixels != null) {
                 for (index in activeMask.indices) {
-                    val alpha = Half.toFloat(halfPixels.get(index * 4 + 3))
+                    val alpha = halfBitsToFloat(halfPixels.get(index * 4 + 3))
                     if (alpha.isFinite() && alpha >= HIGHLIGHT_MASK_THRESHOLD) {
                         activeMask[index] = 1
                     }

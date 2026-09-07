@@ -53,6 +53,12 @@ jobs:
           --tests 'com.hinnka.mycamera.ui.camera.PixelCameraChromeTest'
           --tests 'com.hinnka.mycamera.ui.camera.ZoomStopAnimationTest'
           --tests 'com.hinnka.mycamera.lut.*ParserValidationTest'
+          --tests 'com.hinnka.mycamera.resources.TranslationResourcesTest'
+          --tests 'com.hinnka.mycamera.utils.HalfFloatBitsTest'
+          --tests 'com.hinnka.mycamera.ui.gallery.VideoEditCompositionTest'
+
+      - name: Check Android lint
+        run: ./gradlew --no-daemon :app:lintDefaultPreview
 
       - name: Build unsigned F-Droid APK
         run: ./gradlew --no-daemon :app:assembleDefaultRelease

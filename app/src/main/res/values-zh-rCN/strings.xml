@@ -1190,4 +1190,5 @@
     <string name="preset_import_partial">成功导入 %1$d 个预设，%2$d 个失败</string>
     <string name="preset_export_success">预设导出成功</string>
     <string name="preset_export_failed">预设导出失败</string>
+    <string name="video_preview_failed">无法加载视频预览。</string>
 </resources>

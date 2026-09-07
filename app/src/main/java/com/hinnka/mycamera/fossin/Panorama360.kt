@@ -52,8 +52,14 @@ internal object Panorama360 {
 
     suspend fun detect(context: Context, uri: android.net.Uri, width: Int, height: Int): Panorama360Metadata? =
         withContext(Dispatchers.IO) {
-            val xmp = context.contentResolver.openInputStream(uri)?.use(::readXmpPrefix) ?: return@withContext null
-            parseXmp(xmp) ?: return@withContext null
+            try {
+                val xmp = context.contentResolver.openInputStream(uri)?.use(::readXmpPrefix) ?: return@withContext null
+                parseXmp(xmp)
+            } catch (_: java.io.IOException) {
+                null
+            } catch (_: SecurityException) {
+                null
+            }
         }
 
     /** A 2:1 raster is not automatically treated as 360: users opt in to avoid false positives. */
@@ -122,25 +128,37 @@ internal object Panorama360 {
         }
     }
 
-    private fun readXmpPrefix(input: InputStream): String {
-        val bytes = input.readNBytes(MAX_XMP_SCAN_BYTES)
-        return bytes.toString(StandardCharsets.UTF_8)
+    internal fun readXmpPrefix(input: InputStream): String {
+        // InputStream.readNBytes requires API 33; the editor supports API 30 and later.
+        val bytes = ByteArray(MAX_XMP_SCAN_BYTES)
+        var length = 0
+        while (length < bytes.size) {
+            val count = input.read(bytes, length, bytes.size - length)
+            if (count < 0) break
+            if (count == 0) {
+                val byte = input.read()
+                if (byte < 0) break
+                bytes[length++] = byte.toByte()
+            } else length += count
+        }
+        return String(bytes, 0, length, StandardCharsets.UTF_8)
     }
 
-    private fun injectXmp(input: InputStream, output: OutputStream, xmp: ByteArray) {
-        val image = input.readBytes()
-        require(image.size >= 2 && image[0].toInt() == 0xff && image[1].toInt() == 0xd8) { "Not a JPEG" }
+    internal fun injectXmp(input: InputStream, output: OutputStream, xmp: ByteArray) {
+        // InputStream.read returns unsigned bytes; Byte.toInt sign-extends JPEG markers.
+        require(input.read() == 0xff && input.read() == 0xd8) { "Not a JPEG" }
         val namespace = "http://ns.adobe.com/xap/1.0/\u0000".toByteArray(StandardCharsets.UTF_8)
         val size = namespace.size + xmp.size + 2
         require(size <= 0xffff) { "GPano XMP is too large" }
-        output.write(image, 0, 2)
+        output.write(0xff)
+        output.write(0xd8)
         output.write(0xff)
         output.write(0xe1)
         output.write(size shr 8)
         output.write(size and 0xff)
         output.write(namespace)
         output.write(xmp)
-        output.write(image, 2, image.size - 2)
+        input.copyTo(output)
     }
 
     /** Copies safe capture fields before GPano XMP is inserted; all output remains freshly encoded. */
@@ -168,7 +186,9 @@ internal object Panorama360 {
         ExifInterface.TAG_DATETIME, ExifInterface.TAG_DATETIME_ORIGINAL, ExifInterface.TAG_DATETIME_DIGITIZED,
         ExifInterface.TAG_EXPOSURE_TIME, ExifInterface.TAG_F_NUMBER, ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,
         ExifInterface.TAG_FOCAL_LENGTH, ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM,
-        ExifInterface.TAG_GPS_LATITUDE, ExifInterface.TAG_GPS_LONGITUDE, ExifInterface.TAG_GPS_ALTITUDE,
+        ExifInterface.TAG_GPS_LATITUDE, ExifInterface.TAG_GPS_LATITUDE_REF,
+        ExifInterface.TAG_GPS_LONGITUDE, ExifInterface.TAG_GPS_LONGITUDE_REF,
+        ExifInterface.TAG_GPS_ALTITUDE, ExifInterface.TAG_GPS_ALTITUDE_REF,
         ExifInterface.TAG_GPS_DATESTAMP, ExifInterface.TAG_GPS_TIMESTAMP, ExifInterface.TAG_GPS_PROCESSING_METHOD,
     )
     private val locationTags = exifTags.filter { it.startsWith("GPS") }.toSet()

@@ -14,7 +14,7 @@ import android.opengl.EGLDisplay
 import android.opengl.EGLSurface
 import android.opengl.GLES30
 import android.opengl.GLES31
-import android.util.Half
+import com.hinnka.mycamera.utils.halfBitsToFloat
 import android.util.Log
 import androidx.core.graphics.createBitmap
 import com.hinnka.mycamera.camera.AspectRatio
@@ -7734,9 +7734,9 @@ class RawDemosaicProcessor {
             for (pixel in 0 until pixelCount) {
                 val sourceOffset = pixel * 4
                 val targetOffset = pixel * 3
-                rgb[targetOffset] = Half.toFloat(half.get(sourceOffset))
-                rgb[targetOffset + 1] = Half.toFloat(half.get(sourceOffset + 1))
-                rgb[targetOffset + 2] = Half.toFloat(half.get(sourceOffset + 2))
+                rgb[targetOffset] = halfBitsToFloat(half.get(sourceOffset))
+                rgb[targetOffset + 1] = halfBitsToFloat(half.get(sourceOffset + 1))
+                rgb[targetOffset + 2] = halfBitsToFloat(half.get(sourceOffset + 2))
             }
             PLog.d(
                 TAG,

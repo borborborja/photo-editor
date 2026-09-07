@@ -60,6 +60,7 @@ fun FrameManagementScreen(
     val customImportManager = viewModel.getCustomImportManager()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
 
     // 本地可变列表用于拖拽排序
     var localFrameList by remember { mutableStateOf(availableFrames) }
@@ -118,13 +119,15 @@ fun FrameManagementScreen(
             scope.launch {
                 withContext(Dispatchers.IO) {
                     try {
-                        context.contentResolver.openOutputStream(it)?.use { output ->
-                            output.write(pendingExportBytes)
+                        val output = context.contentResolver.openOutputStream(it, "wt")
+                            ?: error("Cannot open frame export destination")
+                        output.use { stream ->
+                            stream.write(pendingExportBytes)
                         }
                         withContext(Dispatchers.Main) {
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.frame_export_success),
+                                resources.getString(R.string.frame_export_success),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -133,7 +136,7 @@ fun FrameManagementScreen(
                         withContext(Dispatchers.Main) {
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.frame_export_failed),
+                                resources.getString(R.string.frame_export_failed),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -300,7 +303,7 @@ fun FrameManagementScreen(
                                 } else {
                                     Toast.makeText(
                                         context,
-                                        context.getString(R.string.frame_export_failed),
+                                        resources.getString(R.string.frame_export_failed),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }

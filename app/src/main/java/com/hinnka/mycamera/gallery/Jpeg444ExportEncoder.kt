@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.ColorSpace
 import android.graphics.Gainmap
 import android.os.Build
+import androidx.annotation.RequiresApi
 import com.hinnka.mycamera.camera.CaptureInfo
 import com.hinnka.mycamera.hdr.GainmapResult
 import com.hinnka.mycamera.utils.PLog
@@ -311,6 +312,7 @@ object Jpeg444ExportEncoder {
 
     private fun File.isNonEmptyFile(): Boolean = exists() && length() > 0L
 
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun toUltraHdrColorGamut(colorSpace: ColorSpace?): Int {
         if (colorSpace == null || colorSpace.isSrgb) {
             return UHDR_CG_BT_709

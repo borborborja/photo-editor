@@ -147,6 +147,8 @@
     <string name="fossin_tilt">Tilt</string>
     <string name="fossin_export_done">Photo exported.</string>
     <string name="fossin_export_failed">Could not export the photo.</string>
+    <string name="fossin_project_save_failed">Could not save your edits. Keep the editor open and try again.</string>
+    <string name="fossin_project_restore_failed">Could not restore the project. Its saved files have been kept.</string>
     <string name="fossin_export_choice_title">Export photo</string>
     <string name="fossin_export_choice_message">Keep the original and every editable layer on this device?</string>
     <string name="fossin_export_keep_project">Export and keep project</string>
@@ -1465,4 +1467,5 @@
     <string name="fossin_duplicate">Duplicate</string>
     <string name="fossin_move_up">Move up</string>
     <string name="fossin_move_down">Move down</string>
+    <string name="video_preview_failed">Could not load the video preview.</string>
 </resources>

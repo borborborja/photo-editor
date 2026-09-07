@@ -475,6 +475,10 @@ class VideoRecorder(
                     AudioFormat.ENCODING_PCM_16BIT,
                     minBufferSize * 2
                 )
+            } catch (e: SecurityException) {
+                // Channel fallback cannot recover a denied or revoked microphone permission.
+                PLog.w(TAG, "Microphone permission unavailable: ${e.message}")
+                return null
             } catch (e: Exception) {
                 PLog.w(TAG, "AudioRecord creation failed for ${config.label}: ${e.message}")
                 continue

@@ -307,10 +307,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             StartupComposeReadyEffect()
             val currentRecipeParams by cameraViewModel.currentRecipeParams.collectAsState()
+            val baselineRecipeParams by cameraViewModel.currentBaselineRecipeParams.collectAsState()
             val phantomPipCrop by cameraViewModel.phantomPipCrop.collectAsState()
             ScreenCaptureRenderConfigStore.save(
                 baselineLutConfig = cameraViewModel.currentBaselineLutConfig,
-                baselineColorRecipeParams = cameraViewModel.currentBaselineRecipeParams.value,
+                baselineColorRecipeParams = baselineRecipeParams,
                 creativeLutConfig = cameraViewModel.currentLutConfig,
                 creativeColorRecipeParams = currentRecipeParams,
                 crop = phantomPipCrop

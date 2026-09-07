@@ -97,6 +97,7 @@ fun PresetManagementScreen(
     val allPresets by viewModel.allPresets.collectAsState()
     val activePresetId by viewModel.activePresetId.collectAsState()
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var localPresets by remember { mutableStateOf(allPresets) }
     var deletingPreset by remember { mutableStateOf<CameraPreset?>(null) }
@@ -119,15 +120,15 @@ fun PresetManagementScreen(
                 val failedCount = uris.size - successCount
                 isImporting = false
                 val message = when {
-                    failedCount == 0 -> context.getString(
+                    failedCount == 0 -> resources.getString(
                         R.string.preset_import_success,
                         successCount,
                     )
-                    successCount == 0 -> context.getString(
+                    successCount == 0 -> resources.getString(
                         R.string.preset_import_failed,
                         failedCount,
                     )
-                    else -> context.getString(
+                    else -> resources.getString(
                         R.string.preset_import_partial,
                         successCount,
                         failedCount,
@@ -156,7 +157,7 @@ fun PresetManagementScreen(
                 }
                 Toast.makeText(
                     context,
-                    context.getString(
+                    resources.getString(
                         if (success) R.string.preset_export_success else R.string.preset_export_failed
                     ),
                     Toast.LENGTH_SHORT,
@@ -296,7 +297,7 @@ fun PresetManagementScreen(
                                     } else {
                                         Toast.makeText(
                                             context,
-                                            context.getString(R.string.preset_export_failed),
+                                            resources.getString(R.string.preset_export_failed),
                                             Toast.LENGTH_SHORT,
                                         ).show()
                                     }

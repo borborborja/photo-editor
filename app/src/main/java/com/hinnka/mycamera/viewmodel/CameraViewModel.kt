@@ -1953,7 +1953,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private var isShutterSoundEnabled = true
     private var isVibrationEnabled = true
 
-    var glSurfaceView: CameraGLSurfaceView? = null
+    // The Compose/Activity hierarchy owns the view. This ViewModel survives configuration
+    // changes and must not keep the old Activity alive through a detached preview view.
+    private var glSurfaceViewReference = java.lang.ref.WeakReference<CameraGLSurfaceView>(null)
+    var glSurfaceView: CameraGLSurfaceView?
+        get() = glSurfaceViewReference.get()
+        set(value) { glSurfaceViewReference = java.lang.ref.WeakReference(value) }
 
     // 保存当前的 SurfaceTexture 以便切换摄像头时重用
     private var currentSurfaceTexture: SurfaceTexture? = null

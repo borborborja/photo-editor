@@ -9,8 +9,8 @@ flux d’edició inspirats en Snapseed.
 - Ajustos de llum i color, detalls, corbes RGB, balanç de blancs i HSL.
 - Crop, gir, perspectiva, expand, selecció local, pinzell i healing.
 - Lens Blur, Vignette, Grain, Bloom, HDR Scape, Drama, Vintage, Retrolux,
-  Grunge, Noir, Black & White, Portrait, Face Enhance i Head Pose.
-- Text amb estils Plain, Bold, Outline, Neon, Stamp i Typewriter.
+  Grunge, Noir, Black & White i Head Pose.
+- Text amb controls de mida i opacitat.
 - LUTs locals `.cube` i `.plut`, presets inclosos i importació de LUTs propis.
 - Edició no destructiva amb una pila tipada d’operacions, màscares, undo/redo,
   comparació abans/després, exportació JPEG/PNG i compartir local.
@@ -19,7 +19,9 @@ flux d’edició inspirats en Snapseed.
 
 Totes les operacions de l’editor es processen al dispositiu. El flavor `default`
 és la distribució FOSS per a F-Droid i no inclou Google Play Services, Play
-Billing, Firebase, Bugly ni Crashlytics. Tampoc declara permisos de xarxa.
+Billing, Firebase, Bugly ni Crashlytics. Declara permisos d’Internet i
+d’instal·lació de paquets per al comprovador manual d’actualitzacions de GitHub.
+L’edició de fotografies funciona sense connexió.
 
 ## Compilar
 
