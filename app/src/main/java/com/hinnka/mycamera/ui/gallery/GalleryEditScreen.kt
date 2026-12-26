@@ -173,6 +173,7 @@ fun GalleryEditScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val depthModelState by remember(context.applicationContext) {
         DepthModelManager.observe(context)
     }.collectAsState()
@@ -426,7 +427,7 @@ fun GalleryEditScreen(
                     Toast.makeText(context, context.getString(R.string.raw_dcp_import_success_count, importedDcps.size), Toast.LENGTH_SHORT).show()
                 }
                 importedDcps.isNotEmpty() -> {
-                    Toast.makeText(context, context.getString(R.string.raw_dcp_import_partial, importedDcps.size, failedCount), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, resources.getQuantityString(R.plurals.raw_dcp_import_partial, importedDcps.size, importedDcps.size, failedCount), Toast.LENGTH_SHORT).show()
                 }
                 else -> {
                     Toast.makeText(context, context.getString(R.string.raw_dcp_import_failed), Toast.LENGTH_SHORT).show()
@@ -612,8 +613,8 @@ fun GalleryEditScreen(
                 val initialOffsetX = remember(density) { with(density) { 20.dp.toPx() } }
                 val initialOffsetY = remember(density) { with(density) { 80.dp.toPx() } }
                 
-                var offsetX by remember { mutableStateOf(initialOffsetX) }
-                var offsetY by remember { mutableStateOf(initialOffsetY) }
+                var offsetX by remember { mutableFloatStateOf(initialOffsetX) }
+                var offsetY by remember { mutableFloatStateOf(initialOffsetY) }
 
                 Box(
                     modifier = Modifier

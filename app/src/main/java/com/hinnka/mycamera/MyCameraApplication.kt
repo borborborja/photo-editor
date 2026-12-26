@@ -1,6 +1,5 @@
 package com.hinnka.mycamera
 
-import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -9,7 +8,6 @@ import com.hinnka.mycamera.gallery.GalleryManager
 import com.hinnka.mycamera.phantom.PhantomService
 import com.hinnka.mycamera.phantom.PhantomShortcutActivity
 import com.hinnka.mycamera.screencapture.PhantomPipPreviewCoordinator
-import com.hinnka.mycamera.update.AppUpdateManager
 import com.hinnka.mycamera.utils.BuglyHelper
 import com.hinnka.mycamera.utils.DeviceUtil
 import com.hinnka.mycamera.utils.PLog
@@ -22,6 +20,7 @@ import kotlinx.coroutines.launch
 
 class MyCameraApplication : Application() {
     private val applicationScope = MainScope()
+    private val phantomService = lazy { PhantomService(this) }
 
     override fun onCreate() {
         super.onCreate()
@@ -31,14 +30,7 @@ class MyCameraApplication : Application() {
             BuglyHelper.init(this)
         }
         val contentRepository = ContentRepository.getInstance(this)
-        StartupTrace.measure("ContentRepository.initialize") {
-            contentRepository.initialize()
-        }
-        phantomService = StartupTrace.measure("PhantomService()") {
-            PhantomService(this)
-        }
         recoverPrivateGalleryIndexForDebugBuild()
-//        AppUpdateManager.startSilentUpdate(this)
 
         val userPreferencesRepository = contentRepository.userPreferencesRepository
         applicationScope.launch {
@@ -49,10 +41,10 @@ class MyCameraApplication : Application() {
                 .collect { phantomMode ->
                     StartupTrace.mark("Application.phantomMode collected", "phantomMode=$phantomMode")
                     if (phantomMode) {
-                        phantomService.start()
+                        phantomService.value.start()
                     } else {
                         PhantomPipPreviewCoordinator.requestStop(this@MyCameraApplication)
-                        phantomService.stop()
+                        if (phantomService.isInitialized()) phantomService.value.stop()
                     }
                     if (DeviceUtil.canShowPhantom) {
                         updateShortcuts(phantomMode)
@@ -104,9 +96,6 @@ class MyCameraApplication : Application() {
         private const val TAG = "MyCameraApplication"
 
         lateinit var instance: MyCameraApplication
-
-        @SuppressLint("StaticFieldLeak")
-        lateinit var phantomService: PhantomService
 
         fun updateWidgets(context: Context) {
             val appWidgetManager = android.appwidget.AppWidgetManager.getInstance(context)

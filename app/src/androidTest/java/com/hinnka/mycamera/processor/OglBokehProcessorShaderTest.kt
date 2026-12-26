@@ -3,6 +3,7 @@ package com.hinnka.mycamera.processor
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.hinnka.mycamera.ml.RelativeDepthMap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -19,11 +20,10 @@ class OglBokehProcessorShaderTest {
             invokePrivate(processor, "initEGL", 32, 32)
             invokePrivate(processor, "initGL")
 
-            assertTrue(readPrivateInt(processor, "compactHighlightProgramId") != 0)
             assertTrue(readPrivateInt(processor, "bokehProgramId") != 0)
             assertTrue(readPrivateInt(processor, "bokehCompositeProgramId") != 0)
             assertTrue(readPrivateInt(processor, "jbuUpsampleProgramId") != 0)
-            assertTrue(readPrivateInt(processor, "depthSharpenProgramId") != 0)
+            assertTrue(readPrivateInt(processor, "depthRefineProgramId") != 0)
         } finally {
             invokePrivate(processor, "releaseGL")
         }
@@ -40,9 +40,8 @@ class OglBokehProcessorShaderTest {
         val result = try {
             OglBokehProcessor().applyBokeh(
                 originalImage = input,
-                lowResDepthMap = depth,
-                focusX = 0.5f,
-                focusY = 0.5f,
+                lowResDepthMap = RelativeDepthMap.fromBitmap(depth),
+                focusDepth = Color.red(depth.getPixel(depth.width / 2, depth.height / 2)) / 255f,
                 aperture = 1.4f,
             )
         } finally {
@@ -86,9 +85,8 @@ class OglBokehProcessorShaderTest {
         val result = try {
             OglBokehProcessor().applyBokeh(
                 originalImage = input,
-                lowResDepthMap = depth,
-                focusX = 0.5f,
-                focusY = 0.5f,
+                lowResDepthMap = RelativeDepthMap.fromBitmap(depth),
+                focusDepth = Color.red(depth.getPixel(depth.width / 2, depth.height / 2)) / 255f,
                 aperture = 1.2f,
             )
         } finally {
@@ -160,9 +158,8 @@ class OglBokehProcessorShaderTest {
         val result = try {
             OglBokehProcessor().applyBokeh(
                 originalImage = input,
-                lowResDepthMap = depth,
-                focusX = 0.5f,
-                focusY = 0.5f,
+                lowResDepthMap = RelativeDepthMap.fromBitmap(depth),
+                focusDepth = Color.red(depth.getPixel(depth.width / 2, depth.height / 2)) / 255f,
                 aperture = 1.2f,
             )
         } finally {

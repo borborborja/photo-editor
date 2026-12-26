@@ -146,13 +146,13 @@ internal object FilmGrainShaders {
         void main() {
             vec4 source = texture(uInputTexture, vTexCoord);
             vec3 grained = applyDensityFilmGrain(
-                source.rgb,
+                source.a > 0.0 ? source.rgb / source.a : vec3(0.0),
                 gl_FragCoord.xy,
                 uAmount,
                 uFrameSeed,
                 uPixelScale
             );
-            fragColor = vec4(clamp(grained, 0.0, 1.0), source.a);
+            fragColor = vec4(clamp(grained, 0.0, 1.0) * source.a, source.a);
         }
     """.trimIndent()
 

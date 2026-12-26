@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.hinnka.mycamera.camera.CameraInfo
+import java.util.Locale
 
 @Composable
 fun CameraInfoDialog(
@@ -63,7 +64,7 @@ fun CameraInfoDialog(
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
 
-                    Divider(color = Color.DarkGray, thickness = 1.dp)
+                    HorizontalDivider(color = Color.DarkGray, thickness = 1.dp)
 
                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -77,7 +78,7 @@ fun CameraInfoDialog(
                             CameraInfoItem(camera)
                             if (index < cameras.size - 1) {
                                 Spacer(modifier = Modifier.height(16.dp))
-                                Divider(color = Color.DarkGray.copy(alpha = 0.5f), thickness = 0.5.dp)
+                                HorizontalDivider(color = Color.DarkGray.copy(alpha = 0.5f), thickness = 0.5.dp)
                                 Spacer(modifier = Modifier.height(16.dp))
                             }
                         }
@@ -147,22 +148,22 @@ private fun CameraInfoItem(camera: CameraInfo) {
 
         InfoRow(
             label = "物理焦距",
-            value = if (camera.focalLength > 0) "${String.format("%.2f", camera.focalLength)}mm" else "N/A"
+            value = if (camera.focalLength > 0) "${String.format(Locale.getDefault(), "%.2f", camera.focalLength)}mm" else "N/A"
         )
 
         InfoRow(
             label = "等效焦距",
-            value = if (camera.focalLength35mmEquivalent > 0) "${String.format("%.1f", camera.focalLength35mmEquivalent)}mm" else "N/A"
+            value = if (camera.focalLength35mmEquivalent > 0) "${String.format(Locale.getDefault(), "%.1f", camera.focalLength35mmEquivalent)}mm" else "N/A"
         )
 
         InfoRow(
             label = "固有变焦比",
-            value = String.format("%.2fx", camera.intrinsicZoomRatio)
+            value = String.format(Locale.getDefault(), "%.2fx", camera.intrinsicZoomRatio)
         )
 
         InfoRow(
             label = "数字变焦范围",
-            value = "1.0x - ${String.format("%.1f", camera.maxZoom)}x"
+            value = "1.0x - ${String.format(Locale.getDefault(), "%.1f", camera.maxZoom)}x"
         )
 
         camera.isoRange?.let { range ->
@@ -181,7 +182,7 @@ private fun CameraInfoItem(camera: CameraInfo) {
 
         InfoRow(
             label = "曝光补偿范围",
-            value = "${camera.exposureCompensationRange.lower} - ${camera.exposureCompensationRange.upper} (步长: ${String.format("%.3f", camera.exposureCompensationStep)})"
+            value = "${camera.exposureCompensationRange.lower} - ${camera.exposureCompensationRange.upper} (步长: ${String.format(Locale.getDefault(), "%.3f", camera.exposureCompensationStep)})"
         )
 
         camera.activeArraySize?.let { rect ->
@@ -228,7 +229,7 @@ private fun InfoRow(
 private fun formatExposureTime(nanos: Long): String {
     val seconds = nanos / 1_000_000_000.0
     return when {
-        seconds >= 1 -> "${String.format("%.1f", seconds)}s"
+        seconds >= 1 -> "${String.format(Locale.getDefault(), "%.1f", seconds)}s"
         seconds >= 0.001 -> "1/${(1 / seconds).toInt()}"
         else -> "${(nanos / 1_000_000.0).toInt()}ms"
     }

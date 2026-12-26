@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 
 /**
  * 滑块设置项
@@ -32,7 +33,7 @@ fun SliderSettingItem(
     valueRange: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: (() -> Unit)? = null,
-    valueTextFormatter: (Float) -> String = { String.format("%.2f", it) },
+    valueTextFormatter: (Float) -> String = { String.format(Locale.getDefault(), "%.2f", it) },
     resetValue: Float? = null,
     onResetValue: ((Float) -> Unit)? = null,
     toggleValue: Boolean? = null,

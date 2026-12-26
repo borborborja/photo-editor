@@ -36,7 +36,8 @@ jobs:
           sdkmanager --install \
             'platforms;android-36' \
             'build-tools;36.0.0' \
-            'ndk;29.0.14206865'
+            'ndk;29.0.14206865' \
+            'cmake;3.22.1'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -44,18 +45,11 @@ jobs:
       - name: Make Gradle executable
         run: chmod +x ./gradlew
 
-      - name: Run FOSS editor and LUT tests
+      - name: Run all JVM tests and compile the device test APK
         run: >-
           ./gradlew --no-daemon
           :app:testDefaultDebugUnitTest
-          --tests 'com.hinnka.mycamera.fossin.*'
-          --tests 'com.hinnka.mycamera.model.CameraExperienceTest'
-          --tests 'com.hinnka.mycamera.ui.camera.PixelCameraChromeTest'
-          --tests 'com.hinnka.mycamera.ui.camera.ZoomStopAnimationTest'
-          --tests 'com.hinnka.mycamera.lut.*ParserValidationTest'
-          --tests 'com.hinnka.mycamera.resources.TranslationResourcesTest'
-          --tests 'com.hinnka.mycamera.utils.HalfFloatBitsTest'
-          --tests 'com.hinnka.mycamera.ui.gallery.VideoEditCompositionTest'
+          :app:assembleDefaultDebugAndroidTest
 
       - name: Check Android lint
         run: ./gradlew --no-daemon :app:lintDefaultPreview
@@ -63,43 +57,49 @@ jobs:
       - name: Build unsigned F-Droid APK
         run: ./gradlew --no-daemon :app:assembleDefaultRelease
 
+      - name: Build test preview without signing secrets
+        if: github.event_name == 'pull_request'
+        run: ./gradlew --no-daemon :app:assembleDefaultPreview
+
       - name: Build installable preview APK
+        if: github.event_name != 'pull_request'
         env:
           PREVIEW_KEYSTORE_BASE64: ${{ secrets.PREVIEW_KEYSTORE_BASE64 }}
-          PREVIEW_KEYSTORE_PASSWORD: ${{ secrets.PREVIEW_KEYSTORE_PASSWORD }}
-          PREVIEW_KEY_ALIAS: ${{ secrets.PREVIEW_KEY_ALIAS }}
-          PREVIEW_KEY_PASSWORD: ${{ secrets.PREVIEW_KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD: ${{ secrets.PREVIEW_KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS: ${{ secrets.PREVIEW_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD: ${{ secrets.PREVIEW_KEY_PASSWORD }}
+        shell: bash
         run: |
-          test -n "$PREVIEW_KEYSTORE_BASE64"
-          printf '%s' "$PREVIEW_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/photo-editor-preview.jks"
-          ./gradlew --no-daemon :app:assembleDefaultPreview \
-            -PRELEASE_STORE_FILE="$RUNNER_TEMP/photo-editor-preview.jks" \
-            -PRELEASE_STORE_PASSWORD="$PREVIEW_KEYSTORE_PASSWORD" \
-            -PRELEASE_KEY_ALIAS="$PREVIEW_KEY_ALIAS" \
-            -PRELEASE_KEY_PASSWORD="$PREVIEW_KEY_PASSWORD"
+          set -euo pipefail
+          if [[ -n "$PREVIEW_KEYSTORE_BASE64" ]]; then
+            export ORG_GRADLE_PROJECT_RELEASE_STORE_FILE="$RUNNER_TEMP/photo-editor-preview.jks"
+            trap 'rm -f "$ORG_GRADLE_PROJECT_RELEASE_STORE_FILE"' EXIT
+            umask 077
+            printf '%s' "$PREVIEW_KEYSTORE_BASE64" | base64 --decode > "$ORG_GRADLE_PROJECT_RELEASE_STORE_FILE"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "::error::Release tags require a persistent preview signing key."
+            exit 1
+          else
+            echo "Using the local test key for this non-release build."
+          fi
+          unset PREVIEW_KEYSTORE_BASE64
+          ./gradlew --no-daemon :app:assembleDefaultPreview
 
-      - name: Verify APK identity and permissions
-        env:
-          APK: app/build/outputs/apk/default/release/app-default-release-unsigned.apk
-          PREVIEW_APK: app/build/outputs/apk/default/preview/app-default-preview.apk
-        run: |
-          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
-          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          test -s "$APK"
-          test -s "$PREVIEW_APK"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='org.foss.photoeditor'"
-          "$AAPT" dump badging "$PREVIEW_APK" | grep -F "package: name='org.foss.photoeditor'"
-          "$APKSIGNER" verify --verbose "$PREVIEW_APK"
-          ! "$AAPT" dump permissions "$APK" | grep -E \
-            'android.permission.(ACCESS_NETWORK_STATE|READ_PHONE_STATE)'
-          ! unzip -l "$APK" | grep -E \
-            'billingclient|play/services|firebase|bugly|crashlytics|com/google/android/gms|com/google/android/play'
-          ! "$AAPT" dump xmltree "$APK" AndroidManifest.xml | grep -E \
-            'com\.google\.android\.(apps\.photos|libraries\.photos)'
-          ! "$AAPT" dump xmltree "$PREVIEW_APK" AndroidManifest.xml | grep -E \
-            'com\.google\.android\.(apps\.photos|libraries\.photos)'
+      - name: Verify APK identity, contents, alignment and signing
+        run: bash scripts/verify_android_artifacts.sh
 
-      - name: Upload unsigned APK
+      - name: Upload test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: photo-editor-reports-${{ github.sha }}
+          path: |
+            app/build/reports/tests/testDefaultDebugUnitTest
+            app/build/reports/lint-results-defaultPreview.*
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload verified APKs
         uses: actions/upload-artifact@v4
         with:
           name: photo-editor-foss-${{ github.sha }}
@@ -117,7 +117,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download unsigned APK
+      - name: Download verified APKs
         uses: actions/download-artifact@v4
         with:
           name: photo-editor-foss-${{ github.sha }}

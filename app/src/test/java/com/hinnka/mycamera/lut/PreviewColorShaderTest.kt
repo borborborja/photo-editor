@@ -1,10 +1,62 @@
 package com.hinnka.mycamera.lut
 
+import com.hinnka.mycamera.model.ColorRecipeParams
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PreviewColorShaderTest {
+    @Test
+    fun editorTonePassRejectsEveryNonBasicStageEvenWhenMixedWithExposure() {
+        val tone = ColorRecipeParams(
+            exposure = 0.1f, contrast = 1.3f, saturation = 0.9f, temperature = 0.4f, tint = 0.4f, fade = 0.2f,
+        )
+        assertTrue(EditorTonePass.supports(tone))
+        for (complex in listOf(
+            tone.copy(masterCurvePoints = floatArrayOf(0f, 0f, .5f, .3f, 1f, 1f)),
+            tone.copy(blueLightness = .1f),
+            tone.copy(orangeHue = .001f),
+            tone.copy(color = .3f),
+            tone.copy(primaryRedHue = .4f),
+            tone.copy(gradingShadowLuminance = -.8f),
+            tone.copy(shadows = .1f),
+            tone.copy(highlights = .2f),
+            tone.copy(paletteX = .3f),
+            tone.copy(clarity = .2f),
+            tone.copy(halation = .6f),
+            tone.copy(filmGrain = .6f),
+            tone.copy(bloom = .6f),
+            tone.copy(softLight = .5f),
+        )) assertFalse(EditorTonePass.supports(complex))
+    }
+
+    @Test
+    fun neutralVideoSkipsUnusedBranchesButKeepsIndependentCurvesAndLog() {
+        fun shader(params: ColorRecipeParams, lut: Boolean = false, log: Boolean = false) =
+            PreviewColorShader.source(
+                PreviewColorShaderVariant.forPass(
+                    textureSource = PreviewColorTextureSource.EXTERNAL_OES,
+                    params = params,
+                    lutConfig = null,
+                    lutEnabled = lut,
+                    videoLogEnabled = log,
+                    hlgInput = false,
+                )
+            )
+
+        val neutral = shader(ColorRecipeParams.DEFAULT)
+        assertFalse(neutral.contains("if (uColorRecipeEnabled)"))
+        assertFalse(neutral.contains("if (uChromaticAberration >"))
+        assertFalse(neutral.contains("if (uLutEnabled &&"))
+        assertTrue(neutral.contains("if (uCurveEnabled)"))
+        assertFalse(neutral.contains("if (uVideoLogEnabled)"))
+        assertTrue(shader(ColorRecipeParams.DEFAULT, log = true).contains("if (uVideoLogEnabled)"))
+        assertTrue(shader(ColorRecipeParams.DEFAULT, lut = true).contains("if (uLutEnabled &&"))
+        val adjusted = shader(ColorRecipeParams.DEFAULT.copy(chromaticAberration = 0.15f))
+        assertTrue(adjusted.contains("if (uChromaticAberration >"))
+        assertTrue(adjusted.contains("if (uColorRecipeEnabled)"))
+    }
+
     @Test
     fun jpegInputToneCurveRunsBeforeRecipeAndPhotonLut() {
         val variant = PreviewColorShaderVariant(

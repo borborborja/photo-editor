@@ -2,6 +2,14 @@
   "id": "classic_white",
   "name": {
     "en": "White",
+    "es": "Blanco",
+    "de": "Weiß",
+    "fr": "Blanc",
+    "id": "Putih",
+    "ja": "白",
+    "ko": "흰색",
+    "pt": "Branco",
+    "th": "ขาว",
     "zh": "经典白框"
   },
   "version": 1,

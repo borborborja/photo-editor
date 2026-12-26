@@ -120,16 +120,19 @@ fun PresetManagementScreen(
                 val failedCount = uris.size - successCount
                 isImporting = false
                 val message = when {
-                    failedCount == 0 -> resources.getString(
-                        R.string.preset_import_success,
+                    failedCount == 0 -> resources.getQuantityString(
+                        R.plurals.preset_import_success,
+                        successCount,
                         successCount,
                     )
-                    successCount == 0 -> resources.getString(
-                        R.string.preset_import_failed,
+                    successCount == 0 -> resources.getQuantityString(
+                        R.plurals.preset_import_failed,
+                        failedCount,
                         failedCount,
                     )
-                    else -> resources.getString(
-                        R.string.preset_import_partial,
+                    else -> resources.getQuantityString(
+                        R.plurals.preset_import_partial,
+                        successCount,
                         successCount,
                         failedCount,
                     )

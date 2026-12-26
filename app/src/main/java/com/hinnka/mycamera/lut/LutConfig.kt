@@ -39,9 +39,8 @@ data class LutConfig(
             return FloatBuffer.wrap(data)
         }
 
-        val buffer = byteBuffer ?: throw IllegalStateException("No data available in LutConfig")
+        val buffer = toByteBuffer()
         val fb = FloatBuffer.allocate(size * size * size * 3)
-        buffer.position(0)
 
         if (configDataType == CONFIG_DATA_TYPE_UINT16) {
             val shortBuffer = buffer.asShortBuffer()
@@ -63,8 +62,9 @@ data class LutConfig(
      */
     fun toByteBuffer(): ByteBuffer {
         if (byteBuffer != null) {
-            // Return a duplicate to verify thread safety (avoid position race conditions)
-            return byteBuffer.duplicate().apply { position(0) }
+            // A duplicate has an independent cursor but resets the byte order to big endian.
+            // Keep the storage order for 16-bit samples and never move the shared cursor.
+            return byteBuffer.duplicate().order(byteBuffer.order()).apply { clear() }
         }
 
         val floatData = data ?: throw IllegalStateException("No data available in LutConfig")
@@ -91,12 +91,16 @@ data class LutConfig(
      * 验证 LUT 数据是否有效
      */
     fun isValid(): Boolean {
-        if (size <= 0) return false
+        // The largest cube that could fit an Int-indexed RGB buffer has an edge of 894.
+        if (size !in 1..894) return false
+        if (configDataType != CONFIG_DATA_TYPE_UINT8 && configDataType != CONFIG_DATA_TYPE_UINT16) return false
         val count = size.toLong() * size.toLong() * size.toLong() * 3L
         if (count > Int.MAX_VALUE) return false
         val expectedCapacity = if (configDataType == CONFIG_DATA_TYPE_UINT16) count * 2L else count
         if (expectedCapacity > Int.MAX_VALUE) return false
-        return data?.size == count.toInt() || byteBuffer?.capacity() == expectedCapacity.toInt()
+        return (data != null || byteBuffer != null) &&
+            (data == null || data.size == count.toInt()) &&
+            (byteBuffer == null || byteBuffer.capacity() == expectedCapacity.toInt())
     }
 }
 
@@ -117,7 +121,6 @@ data class LutInfo(
      * 获取显示名称（优先当前系统语言）
      */
     fun getName(locale: java.util.Locale = java.util.Locale.getDefault()): String {
-        val language = if (locale.language == "zh") "zh" else "en"
-        return nameMap[language] ?: nameMap["en"] ?: id
+        return nameMap[locale.toLanguageTag()] ?: nameMap[locale.language] ?: nameMap["en"] ?: id
     }
 }

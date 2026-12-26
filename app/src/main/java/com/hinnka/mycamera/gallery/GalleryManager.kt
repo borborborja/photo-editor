@@ -253,7 +253,7 @@ object GalleryManager {
 
         val repository = ContentRepository.getInstance(context)
         if (repository.getAvailableLuts().isEmpty()) {
-            repository.initialize()
+            repository.refreshCustomContent()
         }
         val preferences = repository.userPreferencesRepository.userPreferences.firstOrNull()
         val photoId = UUID.randomUUID().toString()
@@ -1182,6 +1182,11 @@ object GalleryManager {
         return try {
             context.contentResolver.openOutputStream(uri)?.use { output ->
                 write(output)
+                output.flush()
+                if (uri.authority == MediaStore.AUTHORITY && output is FileOutputStream) {
+                    // Commit the local file before exposing it to gallery readers.
+                    output.fd.sync()
+                }
             } ?: return false
             true
         } catch (e: Exception) {
@@ -1199,7 +1204,8 @@ object GalleryManager {
         sourceFile: File,
         dateTaken: Long?,
     ): Uri? {
-        if (!sourceFile.exists() || sourceFile.length() <= 0L) {
+        val sourceBytes = sourceFile.length()
+        if (!sourceFile.isFile || sourceBytes <= 0L) {
             PLog.e(TAG, "Cannot export missing or empty file: ${sourceFile.absolutePath}")
             return null
         }
@@ -1217,7 +1223,7 @@ object GalleryManager {
             }
         val written = writeToPhotoExportUri(context, uri) { output ->
             sourceFile.inputStream().use { input ->
-                input.copyTo(output)
+                check(input.copyTo(output) == sourceBytes) { "Source changed during photo export" }
             }
         }
         if (!written) {
@@ -1241,6 +1247,7 @@ object GalleryManager {
         data: ByteArray,
         dateTaken: Long?,
     ): Uri? {
+        if (data.isEmpty()) return null
         val uri = createPhotoExportUri(
             context = context,
             destination = destination,
@@ -4652,13 +4659,20 @@ object GalleryManager {
                 val mainPhotoFile = File(photoDir, PHOTO_FILE)
                 val thumbnailFile = File(photoDir, THUMBNAIL_FILE)
 
-                if (burstFile.exists()) {
-                    burstFile.copyTo(mainPhotoFile, overwrite = true)
-                    generateThumbnail(burstFile, thumbnailFile)
-                    true
-                } else {
-                    false
+                replaceBurstCover(mainPhotoFile, thumbnailFile, burstFile) { image, thumbnail ->
+                    val bitmap = loadBitmap(context, Uri.fromFile(image), THUMBNAIL_MAX_EDGE)
+                        ?: return@replaceBurstCover false
+                    try {
+                        thumbnail.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it) }
+                    } finally {
+                        bitmap.recycle()
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: OutOfMemoryError) {
+                PLog.e(TAG, "Insufficient memory for burst cover", e)
+                false
             } catch (e: Exception) {
                 PLog.e(TAG, "Failed to set main burst photo", e)
                 false
@@ -4931,14 +4945,17 @@ object GalleryManager {
     ): Boolean {
         return withContext(Dispatchers.IO) {
             try {
-                val photoDir = getPhotoDir(context, photoId)
-                if (photoDir.exists()) {
-                    photoDir.deleteRecursively()
+                // Serialize deletion with metadata writers. Other empty directories can be
+                // captures or imports that have not yet written their first frame.
+                metadataMutex.withLock {
+                    val photoDir = getPhotoDir(context, photoId)
+                    if (photoDir.exists() && !photoDir.deleteRecursively()) return@withContext false
+                    GalleryMediaStore.deleteMedia(context, photoId)
                 }
-                GalleryMediaStore.deleteMedia(context, photoId)
                 PLog.d(TAG, "Photo deleted: $photoId")
-                deleteEmptyDirs(getPhotosBaseDir(context))
                 true
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 PLog.e(TAG, "Failed to delete photo: $photoId", e)
                 false
@@ -5006,6 +5023,19 @@ object GalleryManager {
      */
     suspend fun recoverPrivatePhotoDirectoryToDatabase(context: Context): PhotoDirectoryRecoveryResult {
         return PrivatePhotoDirectoryRecovery.recover(context)
+    }
+
+    internal suspend fun restoreMissingPhotoMetadata(
+        context: Context,
+        photoId: String,
+        metadata: MediaMetadata
+    ): Boolean = withContext(Dispatchers.IO) {
+        metadataMutex.withLock {
+            if (!getPhotoDir(context, photoId).isDirectory) return@withLock false
+            GalleryMediaStore.restoreIfMissing(context, photoId, metadata).also { inserted ->
+                if (inserted) notifyPhotoMetadataUpdated(photoId, metadata)
+            }
+        }
     }
 
     /**

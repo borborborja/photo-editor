@@ -2539,16 +2539,16 @@ void main() {
         }
 
         void main() {
-            ivec2 packed = ivec2(gl_GlobalInvocationID.xy);
-            if (any(greaterThanEqual(packed, uPackedSize))) return;
-            int x = packed.x * 4;
+            ivec2 packedCoord = ivec2(gl_GlobalInvocationID.xy);
+            if (any(greaterThanEqual(packedCoord, uPackedSize))) return;
+            int x = packedCoord.x * 4;
             vec4 values = vec4(
-                preparedSample(ivec2(x + 0, packed.y)),
-                preparedSample(ivec2(x + 1, packed.y)),
-                preparedSample(ivec2(x + 2, packed.y)),
-                preparedSample(ivec2(x + 3, packed.y))
+                preparedSample(ivec2(x + 0, packedCoord.y)),
+                preparedSample(ivec2(x + 1, packedCoord.y)),
+                preparedSample(ivec2(x + 2, packedCoord.y)),
+                preparedSample(ivec2(x + 3, packedCoord.y))
             );
-            imageStore(outTex, packed, values);
+            imageStore(outTex, packedCoord, values);
         }
     """.trimIndent()
 

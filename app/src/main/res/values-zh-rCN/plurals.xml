@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="delete_multiple_confirm">
+        <item quantity="other">删除 %1$d 个项目吗？</item>
+    </plurals>
+    <plurals name="delete_exported_items_count">
+        <item quantity="other">同时删除 %1$d 个已导出文件</item>
+    </plurals>
+    <plurals name="delete_exported_photos_count">
+        <item quantity="other">同时删除 %1$d 张已导出照片</item>
+    </plurals>
+    <plurals name="delete_exported_videos_count">
+        <item quantity="other">同时删除 %1$d 个已导出视频</item>
+    </plurals>
+    <plurals name="items_selected">
+        <item quantity="other">已选择 %1$d 项</item>
+    </plurals>
+    <plurals name="raw_dcp_import_partial">
+        <item quantity="other">已导入 %1$d 个 DCP 配置，%2$d 个失败</item>
+    </plurals>
+    <plurals name="lens_override_count">
+        <item quantity="other">默认设置和 %1$d 个镜头的单独设置</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_success_count">
+        <item quantity="other">已导入 %1$d 个噪声模型</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_partial">
+        <item quantity="other">已导入 %1$d 个噪声模型，%2$d 个失败</item>
+    </plurals>
+    <plurals name="apply_lut_success_multiple">
+        <item quantity="other">已将 %2$s 应用到 %1$d 张照片</item>
+    </plurals>
+    <plurals name="apply_lut_multi_summary">
+        <item quantity="other">%1$d 张照片</item>
+    </plurals>
+    <plurals name="import_success">
+        <item quantity="other">已导入 %1$d 个项目</item>
+    </plurals>
+    <plurals name="import_failed">
+        <item quantity="other">%1$d 个项目导入失败</item>
+    </plurals>
+    <plurals name="paste_settings_complete">
+        <item quantity="other">已将设置粘贴到 %2$d 张照片中的 %1$d 张</item>
+    </plurals>
+    <plurals name="lut_creator_local_pairs_count">
+        <item quantity="other">已添加 %1$d 对图片</item>
+    </plurals>
+    <plurals name="preset_import_success">
+        <item quantity="other">已导入 %1$d 个预设</item>
+    </plurals>
+    <plurals name="preset_import_failed">
+        <item quantity="other">%1$d 个预设导入失败</item>
+    </plurals>
+    <plurals name="preset_import_partial">
+        <item quantity="other">已导入 %1$d 个预设，%2$d 个失败</item>
+    </plurals>
+</resources>

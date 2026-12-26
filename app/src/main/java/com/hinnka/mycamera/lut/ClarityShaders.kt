@@ -100,7 +100,7 @@ internal object ClarityShaders {
             float factor = referenceLuma > 0.00002
                 ? clamp((processedLuma + epsilon) / (referenceLuma + epsilon), 0.25, 4.0)
                 : 1.0;
-            fragColor = vec4(clamp(source.rgb * factor, 0.0, 1.0), source.a);
+            fragColor = vec4(clamp(source.rgb * factor, 0.0, source.a), source.a);
         }
     """.trimIndent()
 }

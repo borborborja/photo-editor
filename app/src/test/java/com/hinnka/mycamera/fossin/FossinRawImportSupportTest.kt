@@ -19,4 +19,12 @@ class FossinRawImportSupportTest {
         assertTrue(FossinRawImportSupport.inspect("future-camera.zzraw", "image/x-raw").isRawCandidate)
         assertFalse(FossinRawImportSupport.inspect("photo.jpg", "image/jpeg").isRawCandidate)
     }
+
+    @Test
+    fun providersCanIdentifyRawWithoutAnExtension() {
+        assertEquals(FossinRawFamily.Nikon, FossinRawImportSupport.inspect("123", "image/x-nikon-nef").family)
+        assertEquals(FossinRawFamily.Sony, FossinRawImportSupport.inspect(null, "IMAGE/X-SONY-ARW; name=raw").family)
+        assertTrue(FossinRawImportSupport.inspect(null, "image/x-panasonic-rw2").isRawCandidate)
+        assertFalse(FossinRawImportSupport.inspect("123", "application/x-drawing").isRawCandidate)
+    }
 }

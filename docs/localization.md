@@ -1,12 +1,17 @@
 # Localization coverage and verification
 
-The English `values/strings.xml` remains the source of truth. The audit completed
-8,655 missing locale entries in `strings-audit.xml`, preserving the existing
-translations in `strings.xml`. The locales are French, German, Indonesian,
-Japanese, Korean, Brazilian Portuguese, Thai, Simplified Chinese, and the three
-Traditional Chinese resource configurations (Hant, Taiwan, Hong Kong).
+The English resources in `values/strings.xml`, `values/strings-editor.xml` and `values/plurals.xml`
+define the available strings and quantities. The app supplies Spanish, French, German, Indonesian,
+Japanese, Korean, Brazilian Portuguese, Thai, Simplified Chinese and three Traditional Chinese
+resource configurations (Hant, Taiwan and Hong Kong). The supported languages are declared in
+`xml/editor_locales.xml` for Android’s per-app language settings.
 
-The additions were drafted offline with the corresponding
+The September audit filled gaps in the original translations in `strings-audit.xml`.
+Spanish and the additional editor strings were added in December. Selection, deletion,
+imports, lens overrides, pairs and batch summaries now use quantity resources. The English,
+Spanish, German, French and Brazilian Portuguese resources include singular and plural forms.
+
+The September additions were drafted offline with the corresponding
 [Argos Translate packages](https://github.com/argosopentech/argospm-index), using
 CTranslate2. Package versions: en-de 1.3; en-ja and en-ko 1.1; en-fr, en-id, en-pt,
 en-th, en-zh and en-zt 1.9. Application source and UI strings were not submitted
@@ -28,12 +33,14 @@ a polished localized release. Automated tests cannot establish semantic quality.
 ```sh
 ./gradlew :app:testDefaultPreviewUnitTest --tests '*TranslationResourcesTest'
 ./gradlew :app:lintDefaultPreview
-uv run scripts/find_missing_strings.py
+uv run --no-project scripts/find_missing_strings.py
 ```
 
 `TranslationResourcesTest` parses every shipped locale's XML, rejects duplicate
 resource names, missing/empty strings, unresolved translation tokens, and
-incompatible format arguments. Gradle declares the resources as test inputs so
+incompatible format arguments. It also checks the names, forms and argument types in
+`plurals.xml`. The installed-app tests resolve quantities in Spanish and Japanese and check
+the Indonesian resources through the modern language tag. Gradle declares the resources as test inputs so
 resource-only edits rerun this check. Android resource compilation and lint
 also validate XML escaping and Android formatting rules.
 The existing translation inventory script now resolves paths relative to the

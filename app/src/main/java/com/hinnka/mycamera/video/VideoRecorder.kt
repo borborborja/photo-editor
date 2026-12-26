@@ -29,7 +29,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 
@@ -48,6 +52,7 @@ class VideoRecorder(
         private const val AUDIO_MONO_BITRATE = 96_000
         private const val AUDIO_STEREO_BITRATE = 192_000
         private const val I_FRAME_INTERVAL = 1
+        private const val CODEC_FINISH_TIMEOUT_MS = 10_000L
     }
 
     private data class AudioCaptureConfig(
@@ -67,20 +72,23 @@ class VideoRecorder(
         val info: MediaCodec.BufferInfo
     )
 
-    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    // MediaCodec and AudioRecord perform blocking reads. Leave Default workers available even on dual-core devices.
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private val renderDispatcher: ExecutorCoroutineDispatcher =
         Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private val muxerLock = Any()
     private val realtimeFrameLock = Any()
-    private val videoCodecLock = Any()
-    private val audioCodecLock = Any()
+    // A drain repeatedly reacquires its lock around dequeueOutputBuffer. Queue the end-of-stream
+    // request fairly so that the drain cannot starve the very signal it is waiting for.
+    private val videoCodecLock = Mutex()
+    private val audioCodecLock = Mutex()
 
     @Volatile
     private var isRecording = false
 
     @Volatile
-    private var isPaused = false
+    private var segment = VideoRecordingSegment(0L)
 
     @Volatile
     private var stopRequested = false
@@ -90,6 +98,7 @@ class VideoRecorder(
     private var audioEncoder: MediaCodec? = null
     private var audioRecord: AudioRecord? = null
     private var inputSurface: Surface? = null
+    @Volatile
     private var renderer: RealtimeVideoRenderer? = null
     private var requestedBitrateMbps: Int = 30
     private var requestedCodecMime: String = MediaFormat.MIMETYPE_VIDEO_AVC
@@ -103,7 +112,11 @@ class VideoRecorder(
     private var requestedOutputSize = Size(1080, 1920)
     private var requestedCameraInputSize = Size(1920, 1080)
     private var requestedColorLayers: List<VideoColorEffectLayer> = emptyList()
+    @Volatile
     private var cameraInputStarted = false
+
+    @Volatile
+    private var hasCameraFrame = false
     private var hlgCameraInput = false
     private var firstVideoPresentationTimeUs = Long.MIN_VALUE
 
@@ -115,6 +128,7 @@ class VideoRecorder(
     private var videoTrackIndex = -1
     private var audioTrackIndex = -1
     private var muxerStarted = false
+    private var hasWrittenVideoSample = false
     private var audioEnabled = true
     private var pendingVideoSamples = mutableListOf<EncodedSample>()
     private var pendingAudioSamples = mutableListOf<EncodedSample>()
@@ -123,12 +137,11 @@ class VideoRecorder(
     private var errorCallback: ((String) -> Unit)? = null
     private var finishCallback: ((Uri?) -> Unit)? = null
     private var audioBytesQueued = 0L
+    private var audioSegmentStartUs = 0L
     private var activeAudioConfig = monoAudioConfig()
     private var lastMuxedVideoPresentationTimeUs = Long.MIN_VALUE
     private var lastMuxedAudioPresentationTimeUs = Long.MIN_VALUE
-    private var pendingRealtimeFrame = false
-    private var totalPausedDurationUs: Long = 0L
-    private var pauseStartTimeUs: Long = 0L
+    private var pendingFrameSegment: VideoRecordingSegment? = null
     private var renderLoopRunning = false
     private var statsWindowStartMs: Long = 0L
     private var statsIncomingFrames: Int = 0
@@ -140,6 +153,7 @@ class VideoRecorder(
 
     private var videoDrainJob: Job? = null
     private var audioDrainJob: Job? = null
+    @Volatile
     private var audioRecordJob: Job? = null
 
     val usesDedicatedCameraInput: Boolean
@@ -187,9 +201,7 @@ class VideoRecorder(
         this.errorCallback = onError
         this.finishCallback = onFinished
         resetMuxerState()
-        totalPausedDurationUs = 0L
-        pauseStartTimeUs = 0L
-        isPaused = false
+        segment = VideoRecordingSegment(0L)
         statsWindowStartMs = 0L
         statsIncomingFrames = 0
         statsAcceptedFrames = 0
@@ -199,6 +211,7 @@ class VideoRecorder(
         statsRenderTimeMaxMs = 0L
         stopRequested = false
         cameraInputStarted = false
+        hasCameraFrame = false
         firstVideoPresentationTimeUs = Long.MIN_VALUE
         try {
             prepareVideoEncoder()
@@ -229,9 +242,6 @@ class VideoRecorder(
     fun onCameraInputStarted(): Boolean {
         if (!isRecording || stopRequested || cameraInputStarted) return false
         cameraInputStarted = true
-        if (audioEnabled) {
-            startAudioLoop()
-        }
         PLog.d(TAG, "Dedicated Camera2 recording input started")
         return true
     }
@@ -243,14 +253,18 @@ class VideoRecorder(
         scope.launch {
             var publishedUri: Uri? = null
             try {
-                audioRecordJob?.join()
-                withContext(renderDispatcher) {
-                    drainRealtimeFrames(allowWhenStopping = true)
-                    signalVideoEndOfInputStream()
+                // A failed camera handoff has no stream to drain. The finally block discards the pending file.
+                if (!hasCameraFrame) return@launch
+                withTimeout(CODEC_FINISH_TIMEOUT_MS) {
+                    audioRecordJob?.join()
+                    withContext(renderDispatcher) {
+                        drainRealtimeFrames(allowWhenStopping = true)
+                        videoCodecLock.withLock { checkNotNull(videoEncoder).signalEndOfInputStream() }
+                    }
+                    if (audioEnabled) queueAudioEndOfStream()
+                    videoDrainJob?.join()
+                    audioDrainJob?.join()
                 }
-                queueAudioEndOfStream()
-                videoDrainJob?.join()
-                audioDrainJob?.join()
 
                 releaseCaptureResources()
                 isRecording = false
@@ -275,19 +289,22 @@ class VideoRecorder(
         }
     }
 
-    fun pauseRecording() {
-        if (!isRecording || isPaused || stopRequested) return
-        isPaused = true
-        pauseStartTimeUs = android.os.SystemClock.elapsedRealtimeNanos() / 1000
+    fun pauseRecording(): Boolean {
+        if (!isRecording || !hasCameraFrame || segment.isPaused || stopRequested) return false
+        segment = segment.pause(android.os.SystemClock.elapsedRealtimeNanos())
         PLog.d(TAG, "Video recording paused")
+        return true
     }
 
     fun resumeRecording() {
-        if (!isRecording || !isPaused || stopRequested) return
-        val nowUs = android.os.SystemClock.elapsedRealtimeNanos() / 1000
-        totalPausedDurationUs += (nowUs - pauseStartTimeUs).coerceAtLeast(0L)
-        isPaused = false
+        if (!isRecording || !segment.isPaused || stopRequested) return
+        segment = segment.resume(android.os.SystemClock.elapsedRealtimeNanos())
         PLog.d(TAG, "Video recording resumed")
+    }
+
+    fun recordedElapsedMs(): Long {
+        if (!isRecording || !hasCameraFrame) return 0L
+        return segment.activeDurationNs(android.os.SystemClock.elapsedRealtimeNanos()) / 1_000_000L
     }
 
     fun isRecording(): Boolean = isRecording && !stopRequested
@@ -315,7 +332,9 @@ class VideoRecorder(
         renderer = realtimeRenderer
         realtimeRenderer.initialize(
             encoderSurface = encoderSurface,
-            onFrameAvailable = ::onRealtimeFrameAvailable,
+            onFrameAvailable = {
+                if (renderer === realtimeRenderer) onRealtimeFrameAvailable()
+            },
         )
         PLog.d(
             TAG,
@@ -324,13 +343,21 @@ class VideoRecorder(
     }
 
     private fun onRealtimeFrameAvailable() {
-        if (!isRecording || stopRequested || isPaused) return
+        if (!isRecording || stopRequested) return
         statsIncomingFrames += 1
         synchronized(realtimeFrameLock) {
-            if (pendingRealtimeFrame) {
+            if (stopRequested || !isRecording) return
+            // The camera request can start well before its first frame. Anchor both tracks to
+            // that frame so startup latency is not reintroduced as audio drift after every pause.
+            if (!hasCameraFrame) {
+                segment = VideoRecordingSegment(android.os.SystemClock.elapsedRealtimeNanos())
+                if (audioEnabled) startAudioLoop()
+                hasCameraFrame = true
+            }
+            if (pendingFrameSegment != null) {
                 statsReplacedPendingFrames += 1
             }
-            pendingRealtimeFrame = true
+            pendingFrameSegment = segment
             if (!renderLoopRunning) {
                 renderLoopRunning = true
                 scope.launch(renderDispatcher) {
@@ -558,13 +585,27 @@ class VideoRecorder(
                 return@launch
             }
             val buffer = ByteArray(4096)
+            var audioSegment = segment
             while (isRecording && !stopRequested) {
-                if (isPaused) {
-                    delay(10)
+                if (audioSegment !== segment || audioSegment.isPaused) {
+                    // Stop the input so buffered samples captured during a pause cannot leak into
+                    // the next segment or make its audio progressively longer than the video.
+                    try {
+                        recorder.stop()
+                        while (segment.isPaused && isRecording && !stopRequested) delay(10)
+                        if (!isRecording || stopRequested) break
+                        audioSegment = segment
+                        audioSegmentStartUs = audioSegment.audioStartUs(audioBytesToPresentationTimeUs(audioBytesQueued))
+                        audioBytesQueued = 0L
+                        recorder.startRecording()
+                    } catch (e: IllegalStateException) {
+                        PLog.w(TAG, "Failed to resume audio input", e)
+                        break
+                    }
                     continue
                 }
                 val read = recorder.read(buffer, 0, buffer.size)
-                if (read <= 0) continue
+                if (read <= 0 || audioSegment !== segment) continue
                 val frameAlignedRead = read - (read % audioBytesPerFrame())
                 if (frameAlignedRead <= 0) continue
                 if (!queueAudioPcm(encoder, buffer, frameAlignedRead)) {
@@ -623,7 +664,7 @@ class VideoRecorder(
 
     private fun audioBytesToPresentationTimeUs(byteCount: Long): Long {
         val frames = byteCount / audioBytesPerFrame()
-        return frames * 1_000_000L / AUDIO_SAMPLE_RATE
+        return audioSegmentStartUs + frames * 1_000_000L / AUDIO_SAMPLE_RATE
     }
 
     private fun audioBytesPerFrame(): Int {
@@ -632,27 +673,27 @@ class VideoRecorder(
 
     private fun drainRealtimeFrames(allowWhenStopping: Boolean) {
         while (true) {
-            val hasFrame = synchronized(realtimeFrameLock) {
-                if (!pendingRealtimeFrame) {
+            val frameSegment = synchronized(realtimeFrameLock) {
+                val queued = pendingFrameSegment
+                if (queued == null) {
                     renderLoopRunning = false
                     return
                 }
-                pendingRealtimeFrame = false
-                true
+                pendingFrameSegment = null
+                queued
             }
 
-            if (!hasFrame ||
-                !isRecording ||
-                (stopRequested && !allowWhenStopping) ||
-                isPaused
-            ) {
+            if (!isRecording || (stopRequested && !allowWhenStopping)) {
                 continue
             }
 
             try {
                 val videoRenderer = renderer ?: continue
                 val renderStartMs = android.os.SystemClock.elapsedRealtime()
-                videoRenderer.renderLatestFrame() ?: continue
+                videoRenderer.renderLatestFrame(
+                    discard = frameSegment.isPaused || frameSegment !== segment,
+                    pausedDurationNs = frameSegment.pausedNs
+                ) ?: continue
                 val renderCostMs = (android.os.SystemClock.elapsedRealtime() - renderStartMs).coerceAtLeast(0L)
                 statsAcceptedFrames += 1
                 statsRenderedFrames += 1
@@ -711,58 +752,24 @@ class VideoRecorder(
     }
 
     private fun startDrains() {
-        videoDrainJob = scope.launch {
-            val bufferInfo = MediaCodec.BufferInfo()
-            while (isActive) {
-                if (!drainVideoEncoderOnce(bufferInfo)) {
-                    break
-                }
-            }
-        }
-
-        if (audioEnabled) {
-            audioDrainJob = scope.launch {
-                val bufferInfo = MediaCodec.BufferInfo()
-                while (isActive) {
-                    if (!drainAudioEncoderOnce(bufferInfo)) {
-                        break
-                    }
-                }
-            }
-        }
+        videoDrainJob = launchDrain(isVideo = true)
+        if (audioEnabled) audioDrainJob = launchDrain(isVideo = false)
     }
 
-    private fun drainVideoEncoderOnce(bufferInfo: MediaCodec.BufferInfo): Boolean {
-        return synchronized(videoCodecLock) {
-            val encoder = videoEncoder ?: return@synchronized false
-            val index = try {
-                encoder.dequeueOutputBuffer(bufferInfo, 10_000L)
-            } catch (_: IllegalStateException) {
-                return@synchronized false
+    private fun launchDrain(isVideo: Boolean) = scope.launch {
+        val codecLock = if (isVideo) videoCodecLock else audioCodecLock
+        val bufferInfo = MediaCodec.BufferInfo()
+        while (isActive) {
+            val more = codecLock.withLock {
+                val encoder = (if (isVideo) videoEncoder else audioEncoder) ?: return@withLock false
+                val index = try {
+                    encoder.dequeueOutputBuffer(bufferInfo, 10_000L)
+                } catch (_: IllegalStateException) {
+                    return@withLock false
+                }
+                drainEncoderOutput(encoder, bufferInfo, index, isVideo)
             }
-            drainEncoderOutput(
-                encoder = encoder,
-                bufferInfo = bufferInfo,
-                index = index,
-                isVideo = true
-            )
-        }
-    }
-
-    private fun drainAudioEncoderOnce(bufferInfo: MediaCodec.BufferInfo): Boolean {
-        return synchronized(audioCodecLock) {
-            val encoder = audioEncoder ?: return@synchronized false
-            val index = try {
-                encoder.dequeueOutputBuffer(bufferInfo, 10_000L)
-            } catch (_: IllegalStateException) {
-                return@synchronized false
-            }
-            drainEncoderOutput(
-                encoder = encoder,
-                bufferInfo = bufferInfo,
-                index = index,
-                isVideo = false
-            )
+            if (!more) break
         }
     }
 
@@ -811,16 +818,12 @@ class VideoRecorder(
         return true
     }
 
-    private fun queueAudioEndOfStream() {
-        synchronized(audioCodecLock) {
-            val encoder = audioEncoder ?: return
-            val inputIndex = try {
-                encoder.dequeueInputBuffer(10_000L)
-            } catch (_: IllegalStateException) {
-                return
-            }
-            if (inputIndex >= 0) {
-                try {
+    private suspend fun queueAudioEndOfStream() {
+        while (true) {
+            audioCodecLock.withLock {
+                val encoder = checkNotNull(audioEncoder)
+                val inputIndex = encoder.dequeueInputBuffer(10_000L)
+                if (inputIndex >= 0) {
                     encoder.queueInputBuffer(
                         inputIndex,
                         0,
@@ -828,19 +831,11 @@ class VideoRecorder(
                         audioBytesToPresentationTimeUs(audioBytesQueued),
                         MediaCodec.BUFFER_FLAG_END_OF_STREAM
                     )
-                } catch (_: IllegalStateException) {
+                    return
                 }
             }
-        }
-    }
-
-    private fun signalVideoEndOfInputStream() {
-        synchronized(videoCodecLock) {
-            try {
-                videoEncoder?.signalEndOfInputStream()
-            } catch (e: IllegalStateException) {
-                PLog.w(TAG, "Video encoder EOS signal skipped during codec state change: ${e.message}")
-            }
+            // No input slot yet. Let the drain release buffers before retrying within the finish timeout.
+            yield()
         }
     }
 
@@ -849,10 +844,9 @@ class VideoRecorder(
         buffer: ByteBuffer,
         info: MediaCodec.BufferInfo
     ) {
-        if (info.size <= 0 ||
-            info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0 ||
-            (isVideo && isPaused)
-        ) {
+        // Frames submitted before a pause can still be needed to decode later frames.
+        // Paused frames are discarded at the camera input, before they enter the encoder.
+        if (info.size <= 0 || info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
             return
         }
         synchronized(muxerLock) {
@@ -870,7 +864,9 @@ class VideoRecorder(
                     sampleBuffer.position(info.offset)
                     sampleBuffer.limit(info.offset + info.size)
                     try {
-                        muxer?.writeSampleData(trackIndex, sampleBuffer.slice(), sanitizedInfo)
+                        val activeMuxer = muxer ?: return
+                        activeMuxer.writeSampleData(trackIndex, sampleBuffer.slice(), sanitizedInfo)
+                        if (isVideo) hasWrittenVideoSample = true
                     } catch (e: Exception) {
                         PLog.w(TAG, "video recorder write sample error", e)
                     }
@@ -911,11 +907,7 @@ class VideoRecorder(
             if (firstVideoPresentationTimeUs == Long.MIN_VALUE) {
                 firstVideoPresentationTimeUs = info.presentationTimeUs
             }
-            (
-                info.presentationTimeUs -
-                    firstVideoPresentationTimeUs -
-                    totalPausedDurationUs
-                ).coerceAtLeast(0L)
+            (info.presentationTimeUs - firstVideoPresentationTimeUs).coerceAtLeast(0L)
         } else {
             info.presentationTimeUs
         }
@@ -935,12 +927,11 @@ class VideoRecorder(
         return sanitizedInfo
     }
 
-    private fun maybeStartMuxerLocked() {
+    private fun maybeStartMuxerLocked(allowVideoOnly: Boolean = false) {
         if (muxerStarted) return
         val localMuxer = muxer ?: return
         val localVideoFormat = videoFormat ?: return
-        val canStartWithAudio = !audioEnabled || audioFormat != null
-        if (!canStartWithAudio) return
+        if (audioEnabled && audioFormat == null && !allowVideoOnly) return
 
         videoTrackIndex = localMuxer.addTrack(localVideoFormat)
         if (audioEnabled && audioFormat != null) {
@@ -951,6 +942,7 @@ class VideoRecorder(
 
         pendingVideoSamples.forEach { sample ->
             localMuxer.writeSampleData(videoTrackIndex, ByteBuffer.wrap(sample.data), sample.info)
+            hasWrittenVideoSample = true
         }
         pendingVideoSamples.clear()
 
@@ -962,42 +954,32 @@ class VideoRecorder(
         pendingAudioSamples.clear()
     }
 
+    private fun releaseMuxerLocked() {
+        try {
+            muxer?.release()
+        } catch (_: Exception) {
+        } finally {
+            muxer = null
+        }
+    }
+
     private suspend fun finalizeOutput(): Uri? {
         val output = pendingVideoOutput ?: return null
-        var muxerStopSucceeded = false
-        synchronized(muxerLock) {
-            if (!muxerStarted && videoFormat != null) {
-                maybeStartMuxerLocked()
-                if (!muxerStarted) {
-                    videoTrackIndex = muxer?.addTrack(videoFormat!!) ?: -1
-                    muxer?.start()
-                    muxerStarted = true
-                    pendingVideoSamples.forEach { sample ->
-                        muxer?.writeSampleData(videoTrackIndex, ByteBuffer.wrap(sample.data), sample.info)
-                    }
-                    pendingVideoSamples.clear()
-                }
-            }
-
+        val muxerStopSucceeded = synchronized(muxerLock) {
             try {
-                if (muxerStarted) {
-                    muxer?.stop()
-                    muxerStopSucceeded = true
+                // An unavailable microphone must not prevent a valid video-only export.
+                if (!muxerStarted && pendingVideoSamples.isNotEmpty()) {
+                    maybeStartMuxerLocked(allowVideoOnly = true)
                 }
+                if (muxerStarted) muxer?.stop()
+                // MediaMuxer can finish successfully with just an audio track and container headers.
+                muxerStarted && hasWrittenVideoSample
             } catch (e: Exception) {
                 PLog.w(TAG, "Failed to stop muxer cleanly: ${e.message}")
+                false
             } finally {
-                try {
-                    muxer?.release()
-                } catch (_: Exception) {
-                }
-                muxer = null
+                releaseMuxerLocked()
             }
-        }
-
-        try {
-            output.descriptor.close()
-        } catch (_: Exception) {
         }
 
         if (!muxerStopSucceeded) {
@@ -1032,7 +1014,7 @@ class VideoRecorder(
             renderer = null
             inputSurface?.release()
             inputSurface = null
-            synchronized(videoCodecLock) {
+            videoCodecLock.withLock {
                 try {
                     videoEncoder?.stop()
                 } catch (_: Exception) {
@@ -1055,7 +1037,7 @@ class VideoRecorder(
         }
         audioRecord = null
 
-        synchronized(audioCodecLock) {
+        audioCodecLock.withLock {
             try {
                 audioEncoder?.stop()
             } catch (_: Exception) {
@@ -1073,13 +1055,7 @@ class VideoRecorder(
 
         resetMuxerState()
         finishCallback = null
-        pendingVideoOutput?.let { output ->
-            try {
-                output.descriptor.close()
-            } catch (_: Exception) {
-            }
-            VideoMediaStoreWriter.discardPendingVideo(context, output)
-        }
+        pendingVideoOutput?.let { VideoMediaStoreWriter.discardPendingVideo(context, it) }
         pendingVideoOutput = null
         isRecording = false
         stopRequested = false
@@ -1091,17 +1067,20 @@ class VideoRecorder(
             pendingAudioSamples = mutableListOf()
             videoTrackIndex = -1
             audioTrackIndex = -1
+            releaseMuxerLocked()
             muxerStarted = false
+            hasWrittenVideoSample = false
             videoFormat = null
             audioFormat = null
             audioBytesQueued = 0L
+            audioSegmentStartUs = 0L
             activeAudioConfig = monoAudioConfig()
             firstVideoPresentationTimeUs = Long.MIN_VALUE
             lastMuxedVideoPresentationTimeUs = Long.MIN_VALUE
             lastMuxedAudioPresentationTimeUs = Long.MIN_VALUE
         }
         synchronized(realtimeFrameLock) {
-            pendingRealtimeFrame = false
+            pendingFrameSegment = null
             renderLoopRunning = false
         }
     }
@@ -1147,19 +1126,8 @@ class VideoRecorder(
         } catch (_: Exception) {
         }
         audioEncoder = null
-        pendingVideoOutput?.let { output ->
-            try {
-                output.descriptor.close()
-            } catch (_: Exception) {
-            }
-            VideoMediaStoreWriter.discardPendingVideo(context, output)
-        }
+        pendingVideoOutput?.let { VideoMediaStoreWriter.discardPendingVideo(context, it) }
         pendingVideoOutput = null
-        try {
-            muxer?.release()
-        } catch (_: Exception) {
-        }
-        muxer = null
         isRecording = false
         stopRequested = false
         resetMuxerState()

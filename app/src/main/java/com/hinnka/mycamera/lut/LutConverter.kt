@@ -442,12 +442,12 @@ object LutConverter {
                     !trimmed.startsWith("TITLE") && !trimmed.startsWith("LUT_1D_SIZE") -> {
                         // 尝试解析 RGB 数据
                         if (parseFloats(trimmed)) {
-                            if (data != null && dataIndex < data!!.size) {
+                            if (data != null && dataIndex < data.size) {
                                 // 已经分配了数组，直接写入
                                 for (i in 0..2) {
                                     var value = (floatValues[i] - domainMin[i]) / (domainMax[i] - domainMin[i])
                                     value = max(0f, min(1f, value))
-                                    data!![dataIndex++] = (value * 65535f + 0.5f).toInt().toShort()
+                                    data[dataIndex++] = (value * 65535f + 0.5f).toInt().toShort()
                                 }
                             } else {
                                 // 还未分配数组，暂存数据

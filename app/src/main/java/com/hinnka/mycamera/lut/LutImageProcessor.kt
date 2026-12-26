@@ -58,7 +58,14 @@ data class LutStackRenderResult(
  * 使用 EGL 离屏渲染对静态图片应用 3D LUT
  * 所有 GPU 操作在独立单线程完成，确保 EGL 上下文线程安全
  */
-class LutImageProcessor(context: Context? = null) {
+class LutImageProcessor(
+    context: Context? = null,
+    private val usage: Usage = Usage.General,
+) {
+    // The stack editor owns immutable LUTs and exposes independent luminance controls.
+    // Camera recipes keep their historical grading and support mutable authoring buffers.
+    enum class Usage { General, StackEditor }
+
     private val appContext = context?.applicationContext
 
     @Volatile
@@ -80,8 +87,12 @@ class LutImageProcessor(context: Context? = null) {
     private var eglSurface: EGLSurface = EGL14.EGL_NO_SURFACE
 
     private var shaderProgram = 0
+    private var supportsCompute = false
+    private var editorTonePass: EditorTonePass? = null
+    private var toneCompilationFailed = false
     private var imageTextureId = 0
     private var lutTextureId = 0
+    private var uploadedLut: java.lang.ref.WeakReference<LutConfig>? = null
     private val basicToneTextures = BasicToneGlTextures()
     private var framebufferId = 0
     private var outputTextureId = 0
@@ -218,6 +229,8 @@ class LutImageProcessor(context: Context? = null) {
     private var uLchHueAdjustmentsLoc = 0
     private var uLchChromaAdjustmentsLoc = 0
     private var uLchLightnessAdjustmentsLoc = 0
+    private var uLchEnabledLoc = -1
+    private var uCalibrateLoc = -1
     private var uPrimaryCalibrationMatrixLoc = 0
 
     // 曲线纹理
@@ -343,15 +356,11 @@ class LutImageProcessor(context: Context? = null) {
                 PLog.e(TAG, "Unable to make EGL current")
                 return false
             }
-            if (!logAndValidateComputeCapabilities()) {
-                return false
-            }
-
-            // 初始化 shader 和缓冲区
-            initShaderProgram()
-            initBitmapDenoiseProfilePrograms()
-            initHDFPrograms()
-            initClarityPrograms()
+            // The colour, LUT and curve passes use GLES 3.0 fragment programs. Only
+            // the NLM denoiser requires compute. A 3.0 context must still render edits.
+            supportsCompute = logAndValidateComputeCapabilities()
+            // The camera is prewarmed for capture. The editor may only need the small tone program.
+            if (usage != Usage.StackEditor) ensureFullPrograms()
             initBuffers()
 
             isInitialized = true
@@ -361,6 +370,8 @@ class LutImageProcessor(context: Context? = null) {
         } catch (e: Exception) {
             PLog.e(TAG, "Failed to initialize", e)
             return false
+        } finally {
+            if (!isInitialized) destroyEgl()
         }
     }
 
@@ -419,6 +430,7 @@ class LutImageProcessor(context: Context? = null) {
 
         // 激活上下文
         EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
+        ensureFullPrograms()
 
         // 创建/更新帧缓冲
         setupFramebuffer(width, height)
@@ -638,7 +650,10 @@ class LutImageProcessor(context: Context? = null) {
         )
 
         // 确保上下文激活
-        EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
+        if (!EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) {
+            check(usage != Usage.StackEditor) { "Unable to activate editor EGL context" }
+            return@withContext bitmap
+        }
 
         val width = bitmap.width
         val height = bitmap.height
@@ -651,6 +666,21 @@ class LutImageProcessor(context: Context? = null) {
         uploadImageTexture(bitmap)
         currentCoroutineContext().ensureActive()
 
+        if (usage == Usage.StackEditor && lutConfig == null && !isHlgInput &&
+            !applyNaturalLightToneMap && preToneMapChromaDenoise == 0f && noiseReduction == 0f &&
+            sharpening == 0f && effectiveRecipeParams != null && EditorTonePass.supports(effectiveRecipeParams)
+        ) {
+            val tone = getOrCreateEditorTonePass()
+            if (tone != null) {
+                val space = bitmap.colorSpace ?: ColorSpace.get(ColorSpace.Named.SRGB)
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebufferId)
+                GLES30.glViewport(0, 0, width, height)
+                tone.bind(imageTextureId, effectiveRecipeParams, space)
+                drawQuad(tone.program)
+                return@withContext readRenderedBitmap(width, height, space, framebufferId)
+            }
+        }
+        ensureFullPrograms()
         if (preToneMapChromaDenoise > 0) {
             renderBitmapChromaDenoise(imageTextureId, width, height, preToneMapChromaDenoise)
             currentCoroutineContext().ensureActive()
@@ -849,6 +879,7 @@ class LutImageProcessor(context: Context? = null) {
             null
         } else withContext(glDispatcher) {
             currentCoroutineContext().ensureActive()
+            if (isInitialized && usage == Usage.StackEditor) ensureFullPrograms()
             if (!isInitialized || lutLuminanceGainProgram == 0) {
                 PLog.e(TAG, "Cannot create LUT luminance sidecar: GL program unavailable")
                 null
@@ -999,6 +1030,7 @@ class LutImageProcessor(context: Context? = null) {
         }
 
         EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
+        ensureFullPrograms()
         val width = bitmap.width
         val height = bitmap.height
 
@@ -1072,58 +1104,58 @@ class LutImageProcessor(context: Context? = null) {
         // 设置纹理 uniform
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, inputTextureId)
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uImageTexture"), 0)
+        GLES30.glUniform1i(uImageTextureLoc, 0)
 
         GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTextureId)
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uLutTexture"), 1)
+        GLES30.glUniform1i(uLutTextureLoc, 1)
 
         // 设置 LUT 参数
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLutSize"), lutConfig?.size?.toFloat() ?: 0f)
+        GLES30.glUniform1f(uLutSizeLoc, lutConfig?.size?.toFloat() ?: 0f)
         GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(program, "uLutIntensity"),
+            uLutIntensityLoc,
             if (lutConfig != null) intensity else 0f
         )
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uLutEnabled"), if (lutConfig != null) 1 else 0)
+        GLES30.glUniform1i(uLutEnabledLoc, if (lutConfig != null) 1 else 0)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uLutMaskType"), lutMaskType)
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uLutCurve"), LutShaderMappings.transferCurveId(lutConfig?.curve))
+        GLES30.glUniform1i(uLutCurveLoc, LutShaderMappings.transferCurveId(lutConfig?.curve))
         GLES30.glUniform1i(
-            GLES30.glGetUniformLocation(program, "uLutColorSpace"),
+            uLutColorSpaceLoc,
             lutConfig?.colorSpace?.let(LutShaderMappings::colorSpaceId) ?: 0
         )
 
         val inputColorSpaceId = if (inputColorSpace == ColorSpace.get(ColorSpace.Named.DISPLAY_P3)) 1 else 0
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uInputColorSpace"), inputColorSpaceId)
+        GLES30.glUniform1i(uInputColorSpaceLoc, inputColorSpaceId)
         GLES30.glUniform1i(uIsHlgInputLoc, if (isHlgInput) 1 else 0)
 
         // 设置色彩配方参数
         GLES30.glUniform1i(
-            GLES30.glGetUniformLocation(program, "uColorRecipeEnabled"),
+            uColorRecipeEnabledLoc,
             if (colorRecipeEnabled) 1 else 0
         )
         if (colorRecipeEnabled) {
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uExposure"), exposure)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uContrast"), contrast)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uSaturation"), saturation)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uTemperature"), temperature)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uTint"), tint)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFade"), fade)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVibrance"), vibrance)
+            GLES30.glUniform1f(uExposureLoc, exposure)
+            GLES30.glUniform1f(uContrastLoc, contrast)
+            GLES30.glUniform1f(uSaturationLoc, saturation)
+            GLES30.glUniform1f(uTemperatureLoc, temperature)
+            GLES30.glUniform1f(uTintLoc, tint)
+            GLES30.glUniform1f(uFadeLoc, fade)
+            GLES30.glUniform1f(uVibranceLoc, vibrance)
             ShadowsHighlightsShader.bindUniforms(program, highlights, shadows)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uToneToe"), toneToe)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uToneShoulder"), toneShoulder)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uTonePivot"), tonePivot)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVignette"), vignette)
+            GLES30.glUniform1f(uToneToeLoc, toneToe)
+            GLES30.glUniform1f(uToneShoulderLoc, toneShoulder)
+            GLES30.glUniform1f(uTonePivotLoc, tonePivot)
+            GLES30.glUniform1f(uVignetteLoc, vignette)
             GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFlash"), flash)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uBleachBypass"), bleachBypass)
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uNoise"), noise)
+            GLES30.glUniform1f(uBleachBypassLoc, bleachBypass)
+            GLES30.glUniform1f(uNoiseLoc, noise)
             GLES30.glUniform1f(
-                GLES30.glGetUniformLocation(program, "uNoiseSeed"),
-                (System.currentTimeMillis() % 10000) / 1000f
+                uNoiseSeedLoc,
+                if (usage == Usage.StackEditor) 0f else (System.currentTimeMillis() % 10000) / 1000f
             )
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLowRes"), lowRes)
+            GLES30.glUniform1f(uLowResLoc, lowRes)
             GLES30.glUniform1f(
-                GLES30.glGetUniformLocation(program, "uAspectRatio"),
+                uAspectRatioLoc,
                 width.toFloat() / Math.max(1, height).toFloat()
             )
             GLES30.glUniform3f(
@@ -1152,13 +1184,23 @@ class LutImageProcessor(context: Context? = null) {
                 GLES30.glGetUniformLocation(program, "uGradingBlending"),
                 effectiveRecipeParams.gradingBlending
             )
-            ColorRecipeGl.bindLchAdjustments(
-                uLchHueAdjustmentsLoc,
-                uLchChromaAdjustmentsLoc,
-                uLchLightnessAdjustmentsLoc,
-                lchAdjustments
-            )
-            GLES30.glUniformMatrix3fv(uPrimaryCalibrationMatrixLoc, 1, false, primaryCalibrationMatrix, 0)
+            // The nine colour bands otherwise evaluate every pixel in Oklab even for
+            // an exposure-only adjustment. Reset both switches on every recipe.
+            val useMixer = lchAdjustments.hasChanges()
+            GLES30.glUniform1i(uLchEnabledLoc, if (useMixer) 1 else 0)
+            if (useMixer) {
+                ColorRecipeGl.bindLchAdjustments(
+                    uLchHueAdjustmentsLoc,
+                    uLchChromaAdjustmentsLoc,
+                    uLchLightnessAdjustmentsLoc,
+                    lchAdjustments
+                )
+            }
+            val calibrate = !CameraRawCalibrationMatrix.isIdentity(primaryCalibrationMatrix)
+            GLES30.glUniform1i(uCalibrateLoc, if (calibrate) 1 else 0)
+            if (calibrate) {
+                GLES30.glUniformMatrix3fv(uPrimaryCalibrationMatrixLoc, 1, false, primaryCalibrationMatrix, 0)
+            }
         }
 
         // 设置曲线纹理（Unit 3）
@@ -1211,34 +1253,9 @@ class LutImageProcessor(context: Context? = null) {
         // 设置 MVP 矩阵
         val mvpMatrix = FloatArray(16)
         android.opengl.Matrix.setIdentityM(mvpMatrix, 0)
-        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uMVPMatrix"), 1, false, mvpMatrix, 0)
+        GLES30.glUniformMatrix4fv(uMVPMatrixLoc, 1, false, mvpMatrix, 0)
 
-        // 绘制四边形
-        val positionHandle = GLES30.glGetAttribLocation(program, "aPosition")
-        val texCoordHandle = GLES30.glGetAttribLocation(program, "aTexCoord")
-
-        if (positionHandle >= 0) {
-            vertexBuffer?.let {
-                GLES30.glEnableVertexAttribArray(positionHandle)
-                it.position(0)
-                GLES30.glVertexAttribPointer(positionHandle, 2, GLES30.GL_FLOAT, false, 0, it)
-            }
-        }
-        if (texCoordHandle >= 0) {
-            texCoordBuffer?.let {
-                GLES30.glEnableVertexAttribArray(texCoordHandle)
-                it.position(0)
-                GLES30.glVertexAttribPointer(texCoordHandle, 2, GLES30.GL_FLOAT, false, 0, it)
-            }
-        }
-
-        indexBuffer?.let {
-            it.position(0)
-            GLES30.glDrawElements(GLES30.GL_TRIANGLES, 6, GLES30.GL_UNSIGNED_SHORT, it)
-        }
-
-        if (positionHandle >= 0) GLES30.glDisableVertexAttribArray(positionHandle)
-        if (texCoordHandle >= 0) GLES30.glDisableVertexAttribArray(texCoordHandle)
+        drawQuad(program)
 
         val clarityApplied = kotlin.math.abs(clarity) > 0.001f &&
             renderClarity(outputTextureId, width, height, clarity)
@@ -1265,8 +1282,16 @@ class LutImageProcessor(context: Context? = null) {
         } else {
             null
         }
+        if (usage == Usage.StackEditor) {
+            check(kotlin.math.abs(clarity) <= 0.001f || clarityApplied) { "Clarity pass failed" }
+            check(bloom <= 0.001f || bloomApplied) { "Bloom pass failed" }
+            check(filmGrain <= 0.001f || filmGrainOutput != null) { "Film grain pass failed" }
+        }
         val readFramebufferId = filmGrainOutput?.framebufferId ?: postBloomFramebufferId
+        return readRenderedBitmap(width, height, inputColorSpace, readFramebufferId)
+    }
 
+    private fun readRenderedBitmap(width: Int, height: Int, inputColorSpace: ColorSpace, readFramebufferId: Int): Bitmap {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, readFramebufferId)
         val pixelSize = width * height * 4
         val pixelBuffer = obtainReadbackBuffer(pixelSize)
@@ -1281,22 +1306,19 @@ class LutImageProcessor(context: Context? = null) {
             GLES30.GL_UNSIGNED_BYTE,
             pixelBuffer
         )
-        pixelBuffer.position(0)
-
-        // 创建临时 Bitmap
-        val tempBitmap = createBitmap(width, height, colorSpace = inputColorSpace)
-        tempBitmap.copyPixelsFromBuffer(pixelBuffer)
-
-        // 翻转 Y 轴（glReadPixels 从左下角开始读取，需要翻转）
-//        val matrix = android.graphics.Matrix()
-//        matrix.preScale(1f, -1f)
-//        val outputBitmap = Bitmap.createBitmap(tempBitmap, 0, 0, width, height, matrix, true)
-//        tempBitmap.recycle()
-
-        // 解绑帧缓冲
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        checkEditorGl("render and readback")
+        pixelBuffer.position(0)
+        return createBitmap(width, height, colorSpace = inputColorSpace).also { it.copyPixelsFromBuffer(pixelBuffer) }
+    }
 
-        return tempBitmap
+    class ImageCapacityException(message: String) : IllegalStateException(message)
+
+    private fun checkEditorGl(stage: String) {
+        if (usage != Usage.StackEditor) return
+        val error = GLES30.glGetError()
+        if (error == GLES30.GL_OUT_OF_MEMORY) throw ImageCapacityException(stage)
+        check(error == GLES30.GL_NO_ERROR) { "OpenGL failure during $stage ($error)" }
     }
 
     private fun setupFramebuffer(width: Int, height: Int) {
@@ -1309,6 +1331,13 @@ class LutImageProcessor(context: Context? = null) {
         }
 
         releaseOutputFramebuffer()
+        if (usage == Usage.StackEditor) {
+            val limit = IntArray(1)
+            GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE, limit, 0)
+            if (width > limit[0] || height > limit[0] || width.toLong() * height * 4 > Int.MAX_VALUE) {
+                throw ImageCapacityException("Image exceeds graphics limits: ${width}x$height")
+            }
+        }
 
         // 创建输出纹理
         val textures = IntArray(1)
@@ -1337,11 +1366,16 @@ class LutImageProcessor(context: Context? = null) {
         )
 
         val status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         if (status != GLES30.GL_FRAMEBUFFER_COMPLETE) {
             PLog.e(TAG, "Framebuffer not complete: $status")
+            if (usage == Usage.StackEditor) {
+                releaseOutputFramebuffer()
+                GLES30.glGetError()
+                throw ImageCapacityException("Could not allocate output texture")
+            }
         }
 
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         outputFramebufferWidth = width
         outputFramebufferHeight = height
     }
@@ -1896,9 +1930,11 @@ class LutImageProcessor(context: Context? = null) {
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
 
         val uploadBitmap = bitmap.asGlUploadCompatibleBitmap()
-        android.opengl.GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, uploadBitmap, 0)
-        if (uploadBitmap !== bitmap) {
-            uploadBitmap.recycle()
+        try {
+            android.opengl.GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, uploadBitmap, 0)
+            checkEditorGl("image upload")
+        } finally {
+            if (uploadBitmap !== bitmap) uploadBitmap.recycle()
         }
     }
 
@@ -1942,6 +1978,11 @@ class LutImageProcessor(context: Context? = null) {
     }
 
     private fun uploadLutTexture(lutConfig: LutConfig) {
+        // The editor never mutates imported look data. Adjusting its intensity only changes
+        // a uniform. Camera and authoring callers may mutate buffers, so reuse is opt-in.
+        if (usage == Usage.StackEditor && lutTextureId != 0 && uploadedLut?.get() === lutConfig) return
+        uploadedLut = null
+        require(lutConfig.isValid()) { "Invalid LUT texture" }
         if (lutTextureId == 0) {
             val textures = IntArray(1)
             GLES30.glGenTextures(1, textures, 0)
@@ -1949,9 +1990,6 @@ class LutImageProcessor(context: Context? = null) {
         }
 
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTextureId)
-
-        // 设置像素对齐为 1 字节（支持非 4 字节对齐的尺寸，如 33）
-        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
 
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
@@ -1976,24 +2014,48 @@ class LutImageProcessor(context: Context? = null) {
             type = GLES30.GL_UNSIGNED_BYTE
         }
 
-        GLES30.glTexImage3D(
-            GLES30.GL_TEXTURE_3D, 0, internalFormat,
-            lutConfig.size, lutConfig.size, lutConfig.size,
-            0, format, type, buffer
-        )
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        try {
+            GLES30.glTexImage3D(
+                GLES30.GL_TEXTURE_3D, 0, internalFormat,
+                lutConfig.size, lutConfig.size, lutConfig.size,
+                0, format, type, buffer
+            )
+            if (usage == Usage.StackEditor) {
+                check(GLES30.glGetError() == GLES30.GL_NO_ERROR) { "Could not upload LUT" }
+                uploadedLut = java.lang.ref.WeakReference(lutConfig)
+            }
+        } finally {
+            GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
+        }
+    }
 
-        // 恢复默认对齐
-        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
+    private fun getOrCreateEditorTonePass(): EditorTonePass? {
+        editorTonePass?.let { return it }
+        if (toneCompilationFailed) return null
+        val program = createFragmentProgram(
+            IMAGE_VERTEX_SHADER,
+            imageFragmentShader(usage, EditorTonePass.fragmentBody),
+            "EditorTone",
+        )
+        if (program == 0) {
+            toneCompilationFailed = true
+            return null
+        }
+        return EditorTonePass(program).also { editorTonePass = it }
+    }
+
+    private fun ensureFullPrograms() {
+        if (shaderProgram != 0) return
+        initShaderProgram()
+        initBitmapDenoiseProfilePrograms(supportsCompute)
+        initHDFPrograms()
+        initClarityPrograms()
     }
 
     private fun initShaderProgram() {
-        val vertexShader = compileShader(GLES30.GL_VERTEX_SHADER, IMAGE_VERTEX_SHADER)
-        val fragmentShader = compileShader(GLES30.GL_FRAGMENT_SHADER, IMAGE_FRAGMENT_SHADER_COLOR_RECIPE)
-
-        shaderProgram = GLES30.glCreateProgram()
-        GLES30.glAttachShader(shaderProgram, vertexShader)
-        GLES30.glAttachShader(shaderProgram, fragmentShader)
-        GLES30.glLinkProgram(shaderProgram)
+        shaderProgram = createFragmentProgram(IMAGE_VERTEX_SHADER, imageFragmentShader(usage), "ColorRecipe")
+        check(shaderProgram != 0) { "Could not create the colour recipe program" }
 
         // 获取 uniform 位置
         uImageTextureLoc = GLES30.glGetUniformLocation(shaderProgram, "uImageTexture")
@@ -2030,6 +2092,8 @@ class LutImageProcessor(context: Context? = null) {
         uLchHueAdjustmentsLoc = GLES30.glGetUniformLocation(shaderProgram, "uLchHueAdjustments")
         uLchChromaAdjustmentsLoc = GLES30.glGetUniformLocation(shaderProgram, "uLchChromaAdjustments")
         uLchLightnessAdjustmentsLoc = GLES30.glGetUniformLocation(shaderProgram, "uLchLightnessAdjustments")
+        uLchEnabledLoc = GLES30.glGetUniformLocation(shaderProgram, "uLchEnabled")
+        uCalibrateLoc = GLES30.glGetUniformLocation(shaderProgram, "uCalibrate")
         uPrimaryCalibrationMatrixLoc = GLES30.glGetUniformLocation(shaderProgram, "uPrimaryCalibrationMatrix")
         lutLuminanceGainProgram = createFragmentProgram(
             Shaders.SIMPLE_VERTEX_SHADER,
@@ -2038,11 +2102,13 @@ class LutImageProcessor(context: Context? = null) {
         )
     }
 
-    private fun initBitmapDenoiseProfilePrograms() {
-        bitmapDenoisePreconditionProgram = compileComputeProgram(DenoiseProfileShaders.PRECONDITION_V2, "BitmapDenoise_PreconditionV2")
-        bitmapDenoiseNlmInitProgram = compileComputeProgram(DenoiseProfileShaders.INIT, "BitmapDenoise_NLM_Init")
-        bitmapDenoiseNlmFusedAccuProgram = compileComputeProgram(DenoiseProfileShaders.FUSED_ACCU, "BitmapDenoise_NLM_FusedAccu")
-        bitmapDenoiseNlmFinishProgram = compileComputeProgram(DenoiseProfileShaders.FINISH_V2, "BitmapDenoise_NLM_FinishV2")
+    private fun initBitmapDenoiseProfilePrograms(supportsCompute: Boolean) {
+        if (supportsCompute) {
+            bitmapDenoisePreconditionProgram = compileComputeProgram(DenoiseProfileShaders.PRECONDITION_V2, "BitmapDenoise_PreconditionV2")
+            bitmapDenoiseNlmInitProgram = compileComputeProgram(DenoiseProfileShaders.INIT, "BitmapDenoise_NLM_Init")
+            bitmapDenoiseNlmFusedAccuProgram = compileComputeProgram(DenoiseProfileShaders.FUSED_ACCU, "BitmapDenoise_NLM_FusedAccu")
+            bitmapDenoiseNlmFinishProgram = compileComputeProgram(DenoiseProfileShaders.FINISH_V2, "BitmapDenoise_NLM_FinishV2")
+        }
         bitmapDenoisePassthroughProgram = createFragmentProgram(IMAGE_VERTEX_SHADER, TEXTURE_PASSTHROUGH_SHADER, "BitmapDenoise_Passthrough")
         naturalLightSrgbToLinearProgram = createFragmentProgram(IMAGE_VERTEX_SHADER, SRGB_TO_LINEAR_SHADER, "NaturalLight_SrgbToLinear")
         bitmapChromaDenoiseGuideProgram = createFragmentProgram(IMAGE_VERTEX_SHADER, ChromaDenoiseShaders.PASS_EDGE_GUIDE, "BitmapChromaDenoise_EdgeGuide")
@@ -3393,7 +3459,12 @@ class LutImageProcessor(context: Context? = null) {
         renderTexturePassthrough(sourceTextureId, bloomOutputFboId, width, height)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendEquation(GLES30.GL_FUNC_ADD)
-        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
+        if (usage == Usage.StackEditor) {
+            // Add the bloom light to existing pixels while preserving their coverage.
+            GLES30.glBlendFuncSeparate(GLES30.GL_DST_ALPHA, GLES30.GL_ONE, GLES30.GL_ZERO, GLES30.GL_ONE)
+        } else {
+            GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
+        }
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, bloomOutputFboId)
         GLES30.glViewport(0, 0, width, height)
         GLES30.glUseProgram(bloomCompositeProgram)
@@ -3479,7 +3550,12 @@ class LutImageProcessor(context: Context? = null) {
     private fun createFragmentProgram(vSource: String, fSource: String, name: String): Int {
         val vShader = compileShader(GLES30.GL_VERTEX_SHADER, vSource)
         val fShader = compileShader(GLES30.GL_FRAGMENT_SHADER, fSource)
-        if (vShader == 0 || fShader == 0) return 0
+        if (vShader == 0 || fShader == 0) {
+            if (vShader != 0) GLES30.glDeleteShader(vShader)
+            if (fShader != 0) GLES30.glDeleteShader(fShader)
+            PLog.e(TAG, "Program $name compilation failed")
+            return 0
+        }
         val program = GLES30.glCreateProgram()
         GLES30.glAttachShader(program, vShader)
         GLES30.glAttachShader(program, fShader)
@@ -3537,7 +3613,7 @@ class LutImageProcessor(context: Context? = null) {
                 "glsl=$shadingLanguageVersion",
         )
         if (!version.contains("OpenGL ES 3.1") && !version.contains("OpenGL ES 3.2")) {
-            PLog.e(TAG, "Bitmap denoise requires OpenGL ES 3.1+, got: $version")
+            PLog.i(TAG, "NLM denoise unavailable on $version, using fragment passes")
             return false
         }
 
@@ -3605,6 +3681,35 @@ class LutImageProcessor(context: Context? = null) {
         indexBuffer?.position(0)
     }
 
+    /** Return the large image-sized allocations after exporting while keeping compiled shaders
+     * and the current LUT ready for the next preview. The editor serializes this with rendering.
+     */
+    internal suspend fun releaseEditorImages() {
+        if (usage != Usage.StackEditor || isReleased || !isInitialized) return
+        withContext(glDispatcher + kotlinx.coroutines.NonCancellable) {
+            if (!isInitialized || !EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) return@withContext
+            releaseReadbackBuffer()
+            releaseOutputFramebuffer()
+            if (imageTextureId != 0) GLES30.glDeleteTextures(1, intArrayOf(imageTextureId), 0)
+            imageTextureId = 0
+            releaseClarityFramebuffers()
+            filmGrainGl.release()
+            releaseBloomFramebuffers()
+            if (bloomOutputFboId != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(bloomOutputFboId), 0)
+            if (bloomOutputTextureId != 0) GLES30.glDeleteTextures(1, intArrayOf(bloomOutputTextureId), 0)
+            bloomOutputTextureId = 0
+            bloomOutputFboId = 0
+            for (textures in arrayOf(hdfTexId, softLightTexId, halationTexId)) {
+                GLES30.glDeleteTextures(textures.size, textures, 0)
+                textures.fill(0)
+            }
+            for (buffers in arrayOf(hdfFboId, softLightFboId, halationFboId)) {
+                GLES30.glDeleteFramebuffers(buffers.size, buffers, 0)
+                buffers.fill(0)
+            }
+        }
+    }
+
     /**
      * 释放资源
      */
@@ -3641,12 +3746,18 @@ class LutImageProcessor(context: Context? = null) {
 
         if (shaderProgram != 0) {
             GLES30.glDeleteProgram(shaderProgram)
+            shaderProgram = 0
         }
+        editorTonePass?.let { GLES30.glDeleteProgram(it.program) }
+        editorTonePass = null
+        toneCompilationFailed = false
         if (imageTextureId != 0) {
             GLES30.glDeleteTextures(1, intArrayOf(imageTextureId), 0)
         }
         if (lutTextureId != 0) {
             GLES30.glDeleteTextures(1, intArrayOf(lutTextureId), 0)
+            lutTextureId = 0
+            uploadedLut = null
         }
         basicToneTextures.release()
         releaseOutputFramebuffer()
@@ -3738,13 +3849,22 @@ class LutImageProcessor(context: Context? = null) {
         if (bloomOutputFboId != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(bloomOutputFboId), 0)
         if (bloomOutputTextureId != 0) GLES30.glDeleteTextures(1, intArrayOf(bloomOutputTextureId), 0)
 
-        EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-        EGL14.eglDestroySurface(eglDisplay, eglSurface)
-        EGL14.eglDestroyContext(eglDisplay, eglContext)
-        EGL14.eglTerminate(eglDisplay)
-
+        destroyEgl()
         isInitialized = false
         PLog.d(TAG, "LutImageProcessor released")
+    }
+
+    private fun destroyEgl() {
+        if (eglDisplay == EGL14.EGL_NO_DISPLAY) return
+        if (eglContext != EGL14.EGL_NO_CONTEXT && EGL14.eglGetCurrentContext() == eglContext) {
+            EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+        }
+        if (eglSurface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(eglDisplay, eglSurface)
+        if (eglContext != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(eglDisplay, eglContext)
+        EGL14.eglTerminate(eglDisplay)
+        eglSurface = EGL14.EGL_NO_SURFACE
+        eglContext = EGL14.EGL_NO_CONTEXT
+        eglDisplay = EGL14.EGL_NO_DISPLAY
     }
 
     private fun isOnGlThread(): Boolean = Thread.currentThread() === glThread
@@ -3897,6 +4017,8 @@ class LutImageProcessor(context: Context? = null) {
             uniform float uGradingBlending;
             
             // Primary Calibration
+            uniform bool uLchEnabled;
+            uniform bool uCalibrate;
             uniform mat3 uPrimaryCalibrationMatrix;
             
             uniform sampler2D uCurveTexture;
@@ -4119,10 +4241,12 @@ class LutImageProcessor(context: Context? = null) {
                     }
 
                     // 6.5. 颜色校准 (Camera Calibration)
-                    color.rgb = applyPrimaryCalibration(color.rgb);
+                    // An identity primary matrix is a round trip through linear
+                    // space with negative channels clamped at the input.
+                    color.rgb = uCalibrate ? applyPrimaryCalibration(color.rgb) : max(color.rgb, vec3(0.0));
                     color.rgb = sanitizeColor(color.rgb);
 
-                    color.rgb = applyLchColorMixer(color.rgb);
+                    if (uLchEnabled) color.rgb = applyLchColorMixer(color.rgb);
                     color.rgb = sanitizeColor(color.rgb);
 
                     color.rgb = applyThreeWayColorGrading(
@@ -4292,14 +4416,27 @@ class LutImageProcessor(context: Context? = null) {
                     color.rgb = (color.rgb - 0.5) * (1.0 - uSoftLight * 0.05) + 0.5;
                 }
                 fragColor = clamp(color, 0.0, 1.0);
+                #ifdef STACK_EDITOR
+                fragColor.rgb *= fragColor.a;
+                #endif
             }
         """.trimIndent()
 
-        private val IMAGE_FRAGMENT_SHADER_COLOR_RECIPE = "#version 300 es\n" +
+        private fun imageFragmentShader(usage: Usage, body: String = SHADER_BODY) = "#version 300 es\n" +
+                (if (usage == Usage.StackEditor) "#define STACK_EDITOR\n#define INDEPENDENT_GRADING_LUMINANCE\n" else "") +
                 "precision highp float;\n" +
                 "uniform sampler2D uImageTexture;\n" +
-                "vec4 sampleImage(vec2 uv) { return texture(uImageTexture, uv); }\n" +
-                SHADER_BODY
+                (if (usage == Usage.StackEditor) {
+                    // Android Bitmaps store premultiplied RGBA. Colour controls operate on
+                    // straight RGB, then return to premultiplied values for Canvas/PNG.
+                    """
+                    vec4 sampleImage(vec2 uv) {
+                        vec4 c = texture(uImageTexture, uv);
+                        return c.a > 0.0 ? vec4(c.rgb / c.a, c.a) : vec4(0.0);
+                    }
+                    """
+                } else "vec4 sampleImage(vec2 uv) { return texture(uImageTexture, uv); }\n") +
+                body
 
         // === HDF (Highlight Diffusion Filter) \u0026 Halation Shaders ===
 

@@ -1,49 +1,36 @@
 # Photo Editor FOSS build
 
-The `default` flavor is the FOSS distribution intended for F-Droid.
-It does not include Google Play Billing, Google Play Services, Firebase,
-Bugly, or a proprietary vendor update client. It includes a manual updater for
-the project's GitHub releases; `startSilentUpdate` is a no-op.
+The `default` flavor targets Android 11 (API 30) and newer on ARM64. The app builds against Android 36. It excludes Google Play Billing, Google Play Services, Firebase, Bugly and proprietary vendor updaters. The GitHub release checker runs on request and `startSilentUpdate` is a no-op. Editing local photos works offline. Optional network-backed camera features are separate from the editor.
+
+## Build locally
+
+Use a JDK 17 launcher, the Gradle wrapper, and a configured Android SDK (`ANDROID_HOME` or `sdk.dir` in an untracked `local.properties`). The Gradle daemon criteria select Java 21. The first build may download a matching JDK.
 
 ```sh
-./gradlew assembleDefaultRelease
+sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;29.0.14206865' 'cmake;3.22.1'
+./gradlew :app:assembleDefaultDebug
+./gradlew :app:assembleDefaultRelease :app:assembleDefaultPreview
+bash scripts/verify_android_artifacts.sh
 ```
 
-The generated F-Droid input APK is
-`app/build/outputs/apk/default/release/app-default-release-unsigned.apk`
-(`org.foss.photoeditor`). The GitHub Release also includes
-`app-default-preview.apk`, a directly installable preview signed with the
-persistent preview key supplied by CI; local preview builds fall back to the
-project debug key when no release key is supplied. F-Droid should use the unsigned artifact.
+With no release credentials, the outputs under `app/build/outputs/apk/default/` are
 
-The editor works offline with local photos, all bundled LUT presets, imported `.cube`
-and `.plut` LUTs, and the PhotonCamera rendering pipeline. Network-backed AI
-features from the upstream camera project remain opt-in and are not used by
-the Photo Editor launch screen.
+| Artifact | Package | Signing and intended use |
+| --- | --- | --- |
+| `debug/app-default-debug.apk` | `org.foss.photoeditor.debug` | Development build. Can coexist with the distribution app. |
+| `preview/app-default-preview.apk` | `org.foss.photoeditor` | Minified, signed with the repository’s test key for local evaluation. |
+| `release/app-default-release-unsigned.apk` | `org.foss.photoeditor` | Unsigned F-Droid input. Requires signing before installation. |
 
-The stack editor provides Snapseed-style tools: Tune Image
-(exposure, contrast, saturation, ambiance, highlights, shadows, warmth),
-Details (structure and sharpening), Tonal Contrast (shadows, midtones and highlights),
-interactive RGB curves, White Balance,
-Crop (free and common aspect ratios), Perspective,
-Expand, Selective control points, Brush, Healing, Lens Blur (radial/linear),
-Vignette, Frames, HDR Scape, Drama, Vintage, Grain, Bloom,
-Grunge, Black & White, Noir, Head Pose, Double Exposure (blend modes), Text,
-Dehaze, Color Grading, Chromatic Aberration, Halation, RAW development and local LUT/Look presets.
-Some additional presets are available in Styles. The legacy editor still contains
-other panels, but they are not all exposed by the current stack tool grid. All edits are stored
-as a non-destructive recipe with undo/redo, before/after comparison, high-resolution JPEG
-export and a local Android share action.
+Tagged CI builds use the persistent preview credentials. A locally signed preview cannot update a copy signed by a different key. Use the separate debug package to preserve an existing installation. Export editable project ZIPs before moving to another installation. The public test key is unsuitable for distribution.
 
-The FOSS release is unsigned by design so F-Droid can apply its own reproducible
-signing key. LUT URIs, curves, selective points, crop gestures and other scalar
-edits survive activity recreation when the document provider grants a persistable
-read permission. Rendering and LUT parsing run locally; Portrait and Head Pose
-use deterministic offline image operations and never upload a photo.
+The verification script needs Bash, GNU binutils, unzip, sha256sum and the Android command-line tools under `cmdline-tools/latest`. It inspects the final APKs, including defined DEX packages, ELF load segments, ZIP alignment and signing. The merged manifest retains Internet and package-install permissions for the manual updater. It excludes network-state, phone-state and legacy external-write permissions. The verification script also checks that the package does not require camera or microphone hardware.
 
-Verification:
+## Editor data
 
-* Run `./gradlew :app:testDefaultPreviewUnitTest :app:assembleDefaultDebug` for the JVM suite and a local installable build. The suite includes Android bitmap/EXIF and editable-package regressions through Robolectric; no phone installation is needed.
-* `DngPhotonPercentileTest` and `DngProfileToneCurveTest` now reflect the current upstream profile parameters and adaptive dynamic-range calculation.
-* The merged manifest includes `INTERNET` and `REQUEST_INSTALL_PACKAGES` for manual updates. The CI permission audit excludes `ACCESS_NETWORK_STATE` and `READ_PHONE_STATE`; it also checks that the APK contains no Play Services, Firebase, Bugly, Crashlytics, or Play Billing classes.
-* The latest audit scope, test results and remaining lint findings are recorded in [docs/audit-2026-09-07.md](docs/audit-2026-09-07.md).
+Photo Editor stores a private copy of the source for each project. Edits are ordered operations with masks, undo and redo. The library offers recent projects, a sample image, the camera and document import. Search the tool grid, pin favorites or save reusable adjustments as a style. Projects with masks, external LUTs or overlays can travel as editable ZIPs. A package includes the original, so treat it as private even if a separate JPEG was exported without location metadata.
+
+The current project format is version 6. The reader accepts versions 2 through 5 and rewrites them when saved. Keep a copy of an earlier ZIP if an older app still needs to read it. The portable manifest uses typed JSON to avoid Android-version dependencies in the old Parcel format.
+
+JPEG, PNG and Android sharing render from the stored source. JPEG offers quality and metadata policies. PNG supports transparency. The normal export keeps the project. Removing a local project after JPEG export requires a separate confirmation.
+
+See [RAW compatibility](RAW_COMPATIBILITY.md), [quality gates](QUALITY.md) and [the December audit](docs/auditoria-2026-12-26.md).

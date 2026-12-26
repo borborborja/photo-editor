@@ -45,81 +45,45 @@ class ContentRepository private constructor(context: Context) {
     private fun <T> startupInit(name: String, block: () -> T): T =
         StartupTrace.measure("ContentRepository.$name") { block() }
 
-    val lutManager = startupInit("LutManager()") { LutManager(appContext) }
-    val dcpManager = startupInit("DcpManager()") { DcpManager(appContext) }
-    val rawNoiseProfileManager = startupInit("RawNoiseProfileManager()") {
-        RawNoiseProfileManager(appContext)
+    // The launcher needs only preferences. Defer camera assets, native processors and
+    // gallery services until their first consumer. Lazy publication is synchronized and
+    // subscribers always see populated catalogues, including on direct camera launches.
+    val lutManager by lazy {
+        startupInit("LutManager") { LutManager(appContext).apply { initialize() } }
     }
-    val frameManager = startupInit("FrameManager()") { FrameManager(appContext) }
-    private val customImportManager = startupInit("CustomImportManager()") { CustomImportManager(appContext) }
-
-    val imageProcessor = startupInit("LutImageProcessor()") { LutImageProcessor(appContext) }
-
-    // 使用 StateFlow 存储可用内容列表，支持响应式更新
-    private val _availableLuts = MutableStateFlow<List<LutInfo>>(emptyList())
-    val availableLuts: StateFlow<List<LutInfo>> = _availableLuts.asStateFlow()
-
-    private val _availableFrames = MutableStateFlow<List<FrameInfo>>(emptyList())
-    val availableFrames: StateFlow<List<FrameInfo>> = _availableFrames.asStateFlow()
-
-    private val _availableDcps = MutableStateFlow<List<DcpInfo>>(emptyList())
-    val availableDcps: StateFlow<List<DcpInfo>> = _availableDcps.asStateFlow()
-
-    private val _availableRawNoiseProfiles = MutableStateFlow<List<RawNoiseProfileInfo>>(emptyList())
-    val availableRawNoiseProfiles: StateFlow<List<RawNoiseProfileInfo>> =
-        _availableRawNoiseProfiles.asStateFlow()
-
-    // 边框渲染器
-    val frameRenderer = startupInit("FrameRenderer()") { FrameRenderer(appContext, lutManager) }
-
-    val depthBokehProcessor = startupInit("DepthBokehProcessor()") { DepthBokehProcessor(appContext) }
-
-    // 用户偏好设置仓库
-    val userPreferencesRepository = startupInit("UserPreferencesRepository()") {
-        UserPreferencesRepository(appContext)
+    val frameManager by lazy {
+        startupInit("FrameManager") { FrameManager(appContext).apply { initialize() } }
     }
-
-    val photoProcessor = startupInit("PhotoProcessor()") {
+    val dcpManager by lazy { startupInit("DcpManager") { DcpManager(appContext) } }
+    val rawNoiseProfileManager by lazy {
+        startupInit("RawNoiseProfileManager") { RawNoiseProfileManager(appContext) }
+    }
+    private val imports by lazy { CustomImportManager(appContext) }
+    val imageProcessor by lazy { LutImageProcessor(appContext) }
+    val frameRenderer by lazy { FrameRenderer(appContext, lutManager) }
+    val depthBokehProcessor by lazy { DepthBokehProcessor(appContext) }
+    val userPreferencesRepository by lazy { UserPreferencesRepository(appContext) }
+    val photoProcessor by lazy {
         PhotoProcessor(
             lutManager,
             imageProcessor,
             frameManager,
             frameRenderer,
             depthBokehProcessor,
-            userPreferencesRepository
+            userPreferencesRepository,
         )
     }
+    val galleryRepository by lazy { GalleryRepository(appContext) }
 
-    val galleryRepository = startupInit("GalleryRepository()") { GalleryRepository(appContext) }
-
-    /**
-     * 初始化内容
-     */
-    fun initialize() {
-        StartupTrace.measure("ContentRepository.lutManager.initialize") {
-            lutManager.initialize()
-        }
-        StartupTrace.measure("ContentRepository.frameManager.initialize") {
-            frameManager.initialize()
-        }
-        _availableLuts.value = StartupTrace.measure("ContentRepository.getAvailableLuts") {
-            lutManager.getAvailableLuts()
-        }
-        _availableFrames.value = StartupTrace.measure("ContentRepository.getAvailableFrames") {
-            frameManager.getAvailableFrames()
-        }
-        _availableDcps.value = StartupTrace.measure("ContentRepository.getAvailableDcps") {
-            dcpManager.getAvailableDcps()
-        }
-        _availableRawNoiseProfiles.value = StartupTrace.measure(
-            "ContentRepository.getAvailableRawNoiseProfiles",
-        ) {
-            rawNoiseProfileManager.getAvailableProfiles()
-        }
-        StartupTrace.mark(
-            "ContentRepository.initialize populated",
-            "luts=${_availableLuts.value.size}, frames=${_availableFrames.value.size}, dcps=${_availableDcps.value.size}"
-        )
+    private val _availableLuts by lazy { MutableStateFlow(lutManager.getAvailableLuts()) }
+    val availableLuts: StateFlow<List<LutInfo>> by lazy { _availableLuts.asStateFlow() }
+    private val _availableFrames by lazy { MutableStateFlow(frameManager.getAvailableFrames()) }
+    val availableFrames: StateFlow<List<FrameInfo>> by lazy { _availableFrames.asStateFlow() }
+    private val _availableDcps by lazy { MutableStateFlow(dcpManager.getAvailableDcps()) }
+    val availableDcps: StateFlow<List<DcpInfo>> by lazy { _availableDcps.asStateFlow() }
+    private val _availableRawNoiseProfiles by lazy { MutableStateFlow(rawNoiseProfileManager.getAvailableProfiles()) }
+    val availableRawNoiseProfiles: StateFlow<List<RawNoiseProfileInfo>> by lazy {
+        _availableRawNoiseProfiles.asStateFlow()
     }
 
     /**
@@ -140,7 +104,7 @@ class ContentRepository private constructor(context: Context) {
     /**
      * 获取自定义导入管理器
      */
-    fun getCustomImportManager(): CustomImportManager = customImportManager
+    fun getCustomImportManager(): CustomImportManager = imports
 
     /**
      * 刷新自定义内容

@@ -180,6 +180,7 @@ internal object PreviewColorShader {
 
             void main() {
                 vec2 uvCoord = vTexCoord;
+                ${if (variant.includeColorRecipe) """
                 vec2 rcCoord = vRawCoord;
                 if (uLowRes > 0.005) {
                     float blocksX = mix(512.0, 32.0, uLowRes);
@@ -206,17 +207,21 @@ internal object PreviewColorShader {
                 } else {
                     color = texture(uCameraTexture, uvCoord);
                 }
+                """ else "vec4 color = texture(uCameraTexture, uvCoord);"}
 
+                ${if (variant.includeHlgInput) """
                 if (uIsHlgInput) {
                     color.rgb = hlgToLinear(color.rgb);
                     color.rgb = linearToSrgb(color.rgb);
                 }
+                """ else ""}
 
                 ${if (variant.includeJpegInputToneCurve) """
                 color.rgb = applyJpegInputToneCurve(color.rgb);
                 color.rgb = sanitizeColor(color.rgb);
                 """ else ""}
 
+                ${if (variant.includeColorRecipe) """
                 if (uColorRecipeEnabled) {
                     if (abs(uExposure) > 0.001) {
                         color.rgb = applyExposureInLinearSpace(color.rgb, uExposure);
@@ -323,6 +328,7 @@ internal object PreviewColorShader {
 
                     color.rgb = sanitizeColor(color.rgb);
                 }
+                """ else ""}
 
                 if (uCurveEnabled) {
                     vec3 clamped = clamp(color.rgb, 0.0, 1.0);
@@ -355,15 +361,21 @@ internal object PreviewColorShader {
                 }
                 """ else ""}
 
+                ${if (variant.includeExtendedLutCurves) """
                 if (uVideoLogEnabled) {
                     vec3 linearColor = srgbToLinear(max(color.rgb, vec3(0.0)));
                     vec3 outputColorSpace = applyLutColorSpace(linearColor, uVideoColorSpace);
                     color.rgb = sanitizeColor(applyLutCurve(outputColorSpace, uVideoLogCurve));
                 }
+                """ else ""}
 
+                ${if (variant.includeLut) """
                 if (uLutEnabled && uLutIntensity > 0.0) {
                     vec3 lutInColor;
                     float effectiveLutIntensity = uLutIntensity;
+                    ${if (variant.directSrgbLut && !variant.includeLutMask) """
+                    lutInColor = max(color.rgb, vec3(0.0));
+                    """ else """
                     if (uVideoLogEnabled) {
                         lutInColor = color.rgb;
                     } else {
@@ -372,6 +384,7 @@ internal object PreviewColorShader {
                         vec3 colorSpaceRGB = applyLutColorSpace(linearRGB, uLutColorSpace);
                         lutInColor = applyLutCurve(colorSpaceRGB, uLutCurve);
                     }
+                    """}
                     float scale = (uLutSize - 1.0) / uLutSize;
                     float offset = 1.0 / (2.0 * uLutSize);
                     vec3 lutCoord = lutInColor * scale + offset;
@@ -379,6 +392,7 @@ internal object PreviewColorShader {
                     color.rgb = mix(color.rgb, lutColor.rgb, effectiveLutIntensity);
                     color.rgb = sanitizeColor(color.rgb);
                 }
+                """ else ""}
 
                 ${if (variant.includeSpatialRecipeEffects) """
                 if (uSoftLight > 0.0) {

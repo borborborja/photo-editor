@@ -435,11 +435,11 @@ internal object GlesMgcRawSabreShaders {
             return exp2(-0.5 * kernelDistance) + 0.00005;
         }
 
-        vec3 unpackCovariance(vec3 packed) {
+        vec3 unpackCovariance(vec3 encoded) {
             return vec3(
-                packed.x * uCovRangeRg.y + uCovRangeRg.x,
-                packed.y * uCovRangeRg.w + uCovRangeRg.z,
-                packed.z * uCovRangeB.y + uCovRangeB.x
+                encoded.x * uCovRangeRg.y + uCovRangeRg.x,
+                encoded.y * uCovRangeRg.w + uCovRangeRg.z,
+                encoded.z * uCovRangeB.y + uCovRangeB.x
             );
         }
 

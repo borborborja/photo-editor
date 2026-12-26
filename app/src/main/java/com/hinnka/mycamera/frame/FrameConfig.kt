@@ -35,8 +35,7 @@ data class FrameInfo(
         get() = getName()
 
     fun getName(locale: java.util.Locale = java.util.Locale.getDefault()): String {
-        val language = if (locale.language == "zh") "zh" else "en"
-        return nameMap[language] ?: nameMap["en"] ?: id
+        return nameMap[locale.toLanguageTag()] ?: nameMap[locale.language] ?: nameMap["en"] ?: id
     }
 }
 
@@ -54,8 +53,7 @@ data class FrameTemplate(
     val elementsTop: List<FrameElement>? = null
 ) {
     fun getName(locale: java.util.Locale = java.util.Locale.getDefault()): String {
-        val language = if (locale.language == "zh") "zh" else "en"
-        return nameMap[language] ?: nameMap["en"] ?: id
+        return nameMap[locale.toLanguageTag()] ?: nameMap[locale.language] ?: nameMap["en"] ?: id
     }
 }
 

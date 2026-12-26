@@ -10,7 +10,10 @@ internal data class LchAdjustmentArrays(
     val hue: FloatArray,
     val chroma: FloatArray,
     val lightness: FloatArray,
-)
+) {
+    fun hasChanges(): Boolean =
+        hue.any { it != 0f } || chroma.any { it != 0f } || lightness.any { it != 0f }
+}
 
 internal object ColorRecipeGl {
     fun lchAdjustments(params: ColorRecipeParams?): LchAdjustmentArrays {

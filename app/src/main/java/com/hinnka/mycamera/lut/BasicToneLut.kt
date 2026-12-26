@@ -113,7 +113,9 @@ internal class BasicToneGlTextures {
         intensityLocation: Int,
         amount: Float,
     ) {
-        ensureCreated(context)
+        if (samplerLocation < 0 && intensityLocation < 0) return
+        // A sampler must still point at its own texture unit when the LUT is off.
+        if (abs(amount) >= 0.001f) ensureCreated(context)
         val textureId = if (amount >= 0f) highKeyTextureId else lowKeyTextureId
         val intensity = if (textureId != 0) abs(amount).coerceIn(0f, 1f) else 0f
 

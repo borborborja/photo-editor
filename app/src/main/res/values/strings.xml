@@ -1,17 +1,10 @@
 <resources>
     <string name="app_name">Photo Editor</string>
-    <string name="fossin_subtitle">Open photo editor · Photon engine</string>
     <string name="fossin_preview">Edited photo preview</string>
     <string name="fossin_import">Import photo</string>
     <string name="fossin_export">Export photo</string>
-    <string name="fossin_open_camera">Open camera</string>
     <string name="fossin_empty_title">Start with a photo</string>
-    <string name="fossin_empty_message">Edit locally with an open source color engine.</string>
     <string name="fossin_library_subtitle">Your local photo library</string>
-    <string name="fossin_library_refresh">Refresh library</string>
-    <string name="fossin_library_camera_action">Take a photo</string>
-    <string name="fossin_library_import_action">Choose from device</string>
-    <string name="fossin_library_imported_edited">Imported &amp; edited</string>
     <string name="fossin_library_projects">Editable projects</string>
     <string name="fossin_library_recent">Recent imports &amp; exports</string>
     <string name="fossin_tool_category_recent">Recent</string>
@@ -24,8 +17,6 @@
     <string name="fossin_export_png">Export PNG</string>
     <string name="fossin_export_png_note">PNG is lossless but does not include EXIF or 360° projection data.</string>
     <string name="fossin_library_camera_photos">Camera photos</string>
-    <string name="fossin_library_imported_empty">Your editable projects and exported photos will appear here.</string>
-    <string name="fossin_library_camera_empty">Photos taken with this camera will appear here.</string>
     <string name="fossin_library_loading">Loading your photos…</string>
     <string name="fossin_library_imported">Imported</string>
     <string name="fossin_library_edited">Edited</string>
@@ -59,15 +50,14 @@
     <string name="fossin_delete">Delete</string>
     <string name="fossin_enable">Enable</string>
     <string name="fossin_disable">Disable</string>
-    <string name="fossin_save_design">Save as design</string>
-    <string name="fossin_design_saved">Design saved locally.</string>
+    <string name="fossin_save_design">Save as preset</string>
+    <string name="fossin_design_saved">Preset saved on this device.</string>
     <string name="fossin_pending_title">Unapplied changes</string>
     <string name="fossin_pending_message">Some adjustments have not been added to the edit stack.</string>
     <string name="fossin_apply_all">Apply all</string>
     <string name="fossin_discard_exit">Discard and exit</string>
     <string name="fossin_continue_editing">Continue editing</string>
     <string name="fossin_original_layer">Original</string>
-    <string name="fossin_mask_prompt">Swipe over any area to create an automatic mask.</string>
     <string name="fossin_mask_advanced">Switch to advanced mask</string>
     <string name="fossin_mask_add">Add</string>
     <string name="fossin_mask_subtract">Subtract</string>
@@ -76,7 +66,6 @@
     <string name="fossin_mask_auto_hint">The first stroke creates a local automatic selection. Continue painting to refine it.</string>
     <string name="fossin_mask_brush_size">Brush size</string>
     <string name="fossin_mask_brush_softness">Brush softness</string>
-    <string name="fossin_new">NEW</string>
     <string name="fossin_hdr_nature">Nature</string>
     <string name="fossin_hdr_people">People</string>
     <string name="fossin_hdr_fine">Fine</string>
@@ -92,9 +81,7 @@
     <string name="fossin_style_retrolux">Retrolux</string>
     <string name="fossin_style_hdr">HDR Scape</string>
     <string name="fossin_brush">Brush</string>
-    <string name="fossin_brush_hint">Place a local adjustment by choosing its centre and radius.</string>
     <string name="fossin_healing">Healing</string>
-    <string name="fossin_healing_hint">Clone texture from the nearby area to soften a blemish.</string>
     <string name="fossin_strength">Strength</string>
     <string name="fossin_lens_blur">Lens blur</string>
     <string name="fossin_lens_blur_gesture_hint">Drag the guide to move it. Use two fingers to resize and rotate the focus area.</string>
@@ -111,11 +98,8 @@
     <string name="fossin_tonal_shadows">Shadows</string>
     <string name="fossin_tonal_midtones">Midtones</string>
     <string name="fossin_tonal_highlights">Highlights</string>
-    <string name="fossin_luts">LUT library</string>
     <string name="fossin_original">Original</string>
     <string name="fossin_import_lut">Import LUT</string>
-    <string name="fossin_lut_strength">LUT strength: %1$d%%</string>
-    <string name="fossin_exposure">Exposure</string>
     <string name="fossin_contrast">Contrast</string>
     <string name="fossin_saturation">Saturation</string>
     <string name="fossin_ambiance">Ambiance</string>
@@ -124,24 +108,15 @@
     <string name="fossin_warmth">Warmth</string>
     <string name="fossin_lut_import_failed">Could not import this LUT.</string>
     <string name="fossin_white_balance">White Balance</string>
-    <string name="fossin_white_balance_hint">Correct the colour temperature and green–magenta tint.</string>
     <string name="fossin_temperature">Temperature</string>
     <string name="fossin_tint">Tint</string>
     <string name="fossin_pick_neutral">Pick a neutral point</string>
     <string name="fossin_hdr_scape">HDR Scape</string>
-    <string name="fossin_glamour_glow">Glamour Glow</string>
     <string name="fossin_drama">Drama</string>
     <string name="fossin_vintage">Vintage</string>
-    <string name="fossin_grainy_film">Grainy Film</string>
-    <string name="fossin_retrolux">Retrolux</string>
     <string name="fossin_grunge">Grunge</string>
     <string name="fossin_black_white">Black &amp; White</string>
     <string name="fossin_noir">Noir</string>
-    <string name="fossin_portrait">Portrait</string>
-    <string name="fossin_face_enhance">Face Enhance</string>
-    <string name="fossin_face_spotlight">Face spotlight</string>
-    <string name="fossin_skin_smoothing">Skin smoothing</string>
-    <string name="fossin_eye_clarity">Eye clarity</string>
     <string name="fossin_head_pose">Head Pose</string>
     <string name="fossin_head_pose_hint">Adjust a portrait’s position and tilt without a cloud service.</string>
     <string name="fossin_tilt">Tilt</string>
@@ -149,12 +124,8 @@
     <string name="fossin_export_failed">Could not export the photo.</string>
     <string name="fossin_project_save_failed">Could not save your edits. Keep the editor open and try again.</string>
     <string name="fossin_project_restore_failed">Could not restore the project. Its saved files have been kept.</string>
-    <string name="fossin_export_choice_title">Export photo</string>
-    <string name="fossin_export_choice_message">Keep the original and every editable layer on this device?</string>
-    <string name="fossin_export_keep_project">Export and keep project</string>
     <string name="fossin_export_photo_only">Export and discard editable project</string>
     <string name="fossin_export_editable_package">Export editable package</string>
-    <string name="fossin_import_editable_package">Import editable package</string>
     <string name="fossin_export_package_message">Includes the original, a JSON sidecar and imported LUT or overlay assets.</string>
     <string name="fossin_export_package_done">Editable package exported.</string>
     <string name="fossin_export_package_failed">Could not export the editable package.</string>
@@ -167,12 +138,10 @@
     <string name="fossin_raw_white_point">White point</string>
     <string name="fossin_raw_denoise">RAW denoise</string>
     <string name="fossin_raw_export_size">RAW export size</string>
-    <string name="fossin_raw_export_native">Native</string>
     <string name="fossin_raw_export_4k">4K</string>
     <string name="fossin_raw_export_2k">2K</string>
     <string name="fossin_share_failed">Could not prepare the photo for sharing.</string>
-    <string name="fossin_source_open_failed">This file could not be decoded as an image or supported RAW photo.</string>
-    <string name="fossin_midpoint">Midpoint</string>
+    <string name="fossin_source_open_failed">Could not open this image or RAW file.</string>
     <string name="fossin_curve_rgb">RGB</string>
     <string name="fossin_curve_red">Red</string>
     <string name="fossin_curve_green">Green</string>
@@ -195,17 +164,11 @@
     <string name="fossin_rotate_right">+90°</string>
     <string name="fossin_rotation">%1$d°</string>
     <string name="fossin_straighten">Straighten</string>
-    <string name="fossin_gestures_on">Gestures on</string>
-    <string name="fossin_gestures_off">Gestures off</string>
-    <string name="fossin_gesture_options">Options</string>
     <string name="fossin_gesture_percent">%1$d%%</string>
     <string name="fossin_imported_lut">Imported LUT</string>
     <string name="fossin_undo">Undo</string>
     <string name="fossin_redo">Redo</string>
     <string name="fossin_compare">Compare with original</string>
-    <string name="fossin_reset">Reset edits</string>
-    <string name="fossin_effects">Effects</string>
-    <string name="fossin_hsl">HSL</string>
     <string name="fossin_hue">Hue</string>
     <string name="fossin_chroma">Chroma</string>
     <string name="fossin_lightness">Lightness</string>
@@ -218,8 +181,6 @@
     <string name="fossin_frame_width">Frame width</string>
     <string name="fossin_selective">Selective</string>
     <string name="fossin_add_point">Add point</string>
-    <string name="fossin_center_x">Center X</string>
-    <string name="fossin_center_y">Center Y</string>
     <string name="fossin_radius">Radius</string>
     <string name="fossin_double_exposure">Double exposure</string>
     <string name="fossin_import_overlay">Import overlay</string>
@@ -319,7 +280,7 @@
     <string name="video_bitrate_chip">Bitrate</string>
 
     <!-- Permissions -->
-    <string name="camera_permission_required">Camera and Microphone permissions are required</string>
+    <string name="camera_permission_required">Allow camera access to take photos.</string>
     <string name="grant_permission">Grant Permission</string>
 
     <!-- Zoom -->
@@ -378,16 +339,12 @@
     <string name="crop_straighten_range_zero">0°</string>
     <string name="crop_straighten_range_max">+45°</string>
     <string name="delete_confirm">Delete this photo?</string>
-    <string name="delete_multiple_confirm">Delete %d photos?</string>
-    <string name="delete_exported_photos_count">Also delete %d exported photos</string>
-    <string name="delete_exported_videos_count">Also delete %d exported videos</string>
     <string name="no_photos">No photos yet</string>
     <string name="photo_info">Photo Info</string>
     <string name="video_info">Video Info</string>
     <string name="filter">LUT</string>
     <string name="export_confirm">Export photo with LUT applied?</string>
-    <string name="items_selected">%d Selected</string>
-    <string name="selected">Selected</string>
+    <string name="selected_option">Selected</string>
     <string name="imported">Imported</string>
     <string name="photo_info_date">Date</string>
     <string name="photo_info_resolution">Resolution</string>
@@ -422,7 +379,7 @@
     <string name="default_from_photo">Default from photo</string>
     <string name="font_option">Font</string>
     <string name="default_text">Default</string>
-    <string name="custom_import">Import...</string>
+    <string name="custom_import">Import…</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
@@ -517,7 +474,6 @@
     <string name="raw_dcp_import">Import DCP</string>
     <string name="raw_dcp_import_success">Imported DCP: %1$s</string>
     <string name="raw_dcp_import_success_count">Imported %1$d DCP profiles</string>
-    <string name="raw_dcp_import_partial">Imported %1$d DCP profiles, %2$d failed</string>
     <string name="raw_dcp_import_failed">Failed to import DCP</string>
     <string name="raw_dcp_delete_success">Deleted DCP</string>
     <string name="raw_dcp_delete_failed">Failed to delete DCP</string>
@@ -525,7 +481,6 @@
     <string name="raw_dcp_scope_current_lens">Current lens</string>
     <string name="raw_dcp_scope_current_lens_named">Current lens: %1$s</string>
     <string name="raw_dcp_unified_title">Unified DCP</string>
-    <string name="raw_dcp_summary_with_overrides">Unified + %1$d lens overrides</string>
     <string name="raw_dcp_lens_uses_unified">Uses unified: %1$s</string>
     <string name="raw_dcp_lens_override_value">Override: %1$s</string>
     <string name="raw_dcp_use_unified">Use unified DCP (%1$s)</string>
@@ -535,13 +490,10 @@
     <string name="raw_noise_profile_title">Noise model</string>
     <string name="raw_noise_profile_import">Import model</string>
     <string name="raw_noise_profile_import_success">Imported noise model: %1$s</string>
-    <string name="raw_noise_profile_import_success_count">Imported %1$d noise models</string>
-    <string name="raw_noise_profile_import_partial">Imported %1$d noise models, %2$d failed</string>
     <string name="raw_noise_profile_import_failed">Failed to import noise model</string>
     <string name="raw_noise_profile_delete_success">Deleted noise model</string>
     <string name="raw_noise_profile_delete_failed">Failed to delete noise model</string>
     <string name="raw_noise_profile_unified_title">Unified noise model</string>
-    <string name="raw_noise_profile_summary_with_overrides">Unified + %1$d lens overrides</string>
     <string name="raw_noise_profile_lens_uses_unified">Uses unified: %1$s</string>
     <string name="raw_noise_profile_lens_override_value">Override: %1$s</string>
     <string name="raw_noise_profile_use_unified">Use unified model (%1$s)</string>
@@ -579,7 +531,7 @@
     <string name="settings_storage_path_title">%1$s Save Path</string>
     <string name="settings_storage_path_description">Choose where to save %1$s</string>
     <string name="settings_storage_path_dcim">Default (DCIM/PhotonCamera)</string>
-    <string name="settings_storage_path_external_tree">Folder...</string>
+    <string name="settings_storage_path_external_tree">Folder…</string>
     <string name="settings_storage_path_external_selected">Folder: %1$s</string>
     <string name="settings_storage_path_permission_failed">Failed to save folder permission</string>
     <string name="settings_auto_save">Auto Save</string>
@@ -688,7 +640,7 @@
     <string name="settings_fix_tonemap_capture_description">Linearize capture input before applying custom tone curves on devices whose captured images already include sRGB gamma.</string>
     <string name="settings_background">Background</string>
     <string name="settings_background_description">Change the app background image</string>
-    <string name="settings_custom_background">Custom...</string>
+    <string name="settings_custom_background">Custom…</string>
     <string name="settings_capture_button">Capture Button</string>
     <string name="settings_capture_button_description">Customize the capture button with the default design, a color, or an image. Video controls keep their standard red appearance.</string>
     <string name="settings_capture_button_default">Default</string>
@@ -848,20 +800,18 @@
     <string name="settings_restore_settings_description">Restore from a previous backup ZIP file. App may require a restart to apply.</string>
     <string name="backup_success">Backup completed successfully</string>
     <string name="backup_failed">Backup failed</string>
-    <string name="backup_in_progress">Backing up settings and custom content...</string>
+    <string name="backup_in_progress">Backing up settings and custom content…</string>
     <string name="restore_success">Restore completed successfully. Please restart the app.</string>
     <string name="restore_failed">Restore failed</string>
-    <string name="restore_in_progress">Restoring settings and custom content...</string>
+    <string name="restore_in_progress">Restoring settings and custom content…</string>
     <string name="filter_management_title">LUT Management</string>
     <string name="video_lut_management_title">Video LUT Management</string>
     <string name="apply_lut_title">Apply LUT</string>
-    <string name="apply_lut_processing">Applying LUT...</string>
-    <string name="apply_lut_processing_progress">Applying LUT... (%1$d/%2$d)</string>
+    <string name="apply_lut_processing">Applying LUT…</string>
+    <string name="apply_lut_processing_progress">Applying LUT… (%1$d/%2$d)</string>
     <string name="apply_lut_processing_progress_detail">Processing photo %1$d of %2$d</string>
     <string name="apply_lut_success">Applied %1$s</string>
-    <string name="apply_lut_success_multiple">Applied %2$s to %1$d photos</string>
     <string name="apply_lut_failed">Failed to apply LUT</string>
-    <string name="apply_lut_multi_summary">%1$d photos</string>
     <string name="apply_lut_permission_title">File Access Required</string>
     <string name="apply_lut_permission_message">Applying LUT from shared images requires file management access. Please grant access for this app first.</string>
     <string name="apply_lut_permission_confirm">Grant Access</string>
@@ -891,14 +841,11 @@
     <string name="edit_category">Edit Category</string>
     <string name="batch_edit_category">Batch Edit Category</string>
     <string name="drag_to_reorder_categories">Drag handles to reorder tabs</string>
-    <string name="selected_count">%d Selected</string>
     <string name="category">Category</string>
     <string name="category_management_title">Category Management</string>
     <string name="new_category">New Category</string>
     <string name="category_name">Category Name</string>
     <string name="import_to_category">Import to Category</string>
-    <string name="import_success">Imported %d items</string>
-    <string name="import_failed">Import failed: %d items</string>
     <string name="common_categories">Common Categories</string>
     <string name="delete_category_title">Delete Category</string>
     <string name="delete_category_message">Are you sure you want to delete category \"%s\"? LUTs under this category will be reset to uncategorized.</string>
@@ -923,7 +870,6 @@
     <string name="paste_settings_success">Settings pasted</string>
     <string name="copy_settings_failed">Couldn’t copy settings</string>
     <string name="paste_settings_failed">Couldn’t paste settings</string>
-    <string name="paste_settings_complete">Settings pasted to %1$d of %2$d photos</string>
     <string name="pasting_settings_progress">Pasting settings · %1$d/%2$d</string>
     <string name="exporting_progress">Exporting · %1$d/%2$d</string>
     <string name="discard">Discard</string>
@@ -1061,10 +1007,10 @@
     <string name="settings_donation_description">Support the development of Photon Camera</string>
     <string name="settings_check_update">Check for Updates</string>
     <string name="settings_check_update_description">Current version: %1$s</string>
-    <string name="settings_check_update_running">Checking and downloading updates...</string>
-    <string name="update_checking">Checking for updates...</string>
+    <string name="settings_check_update_running">Checking and downloading updates…</string>
+    <string name="update_checking">Checking for updates…</string>
     <string name="update_no_update">You are already on the latest version</string>
-    <string name="update_downloading">Update found. Downloading APK...</string>
+    <string name="update_downloading">Update found. Downloading APK…</string>
     <string name="update_failed">Update failed. Please try again later.</string>
     <string name="update_ready_title">Update Ready</string>
     <string name="update_ready_message">The update APK has been downloaded. Install it now?</string>
@@ -1267,16 +1213,15 @@
     <string name="lut_creator_local_step_select_source_desc">Choose the unstyled original first. After that, the next step will clearly ask for the matching styled image.</string>
     <string name="lut_creator_local_step_select_target">Step 2: Select styled image</string>
     <string name="lut_creator_local_step_select_target_desc">This step is for the styled image. Pick the version that matches the original scene as closely as possible.</string>
-    <string name="lut_creator_local_pairs_count">%1$d image pair(s) added</string>
     <string name="lut_creator_local_pending_target">1 pair is still waiting for its styled image</string>
     <string name="lut_creator_local_ready_status">You can add more pairs or start analysis now</string>
     <string name="lut_creator_start_local_analysis">Analyze Local Pairs</string>
-    <string name="lut_creator_analyzing">Analyzing image style...</string>
+    <string name="lut_creator_analyzing">Analyzing image style…</string>
     <string name="lut_creator_analysis_complete">Analysis Complete!</string>
     <string name="lut_creator_ai_restored_preview">AI restored original preview</string>
     <string name="lut_creator_lut_name_hint">LUT Name</string>
     <string name="lut_creator_generate_save">Generate &amp; Save</string>
-    <string name="lut_creator_generating">Generating 3D Interpolated LUT...</string>
+    <string name="lut_creator_generating">Generating 3D Interpolated LUT…</string>
     <string name="lut_creator_success">LUT Created Successfully!</string>
     <string name="lut_creator_finish">Finish</string>
     <string name="lut_creator_error">Error: %s</string>
@@ -1343,7 +1288,7 @@
     <string name="ai_service">AI Service</string>
     <string name="ai_denoise_title">AI Deep Denoise</string>
     <string name="ai_denoise_description">Use neural network to reconstruct image details</string>
-    <string name="ai_denoise_processing">Processing... %1$.1f%%</string>
+    <string name="ai_denoise_processing">Processing… %1$.1f%%</string>
     <string name="ai_denoise_failed">AI Denoise Failed</string>
 
     <!-- Metering Mode -->
@@ -1373,7 +1318,7 @@
     <string name="lut_synthesis_bake_params">Color Baking</string>
     <string name="lut_synthesis_empty_layers">No LUT layers added yet. Click plus below to add.</string>
     <string name="lut_synthesis_enter_name">Enter LUT Details</string>
-    <string name="lut_synthesis_saving">Synthesizing and exporting LUT...</string>
+    <string name="lut_synthesis_saving">Synthesizing and exporting LUT…</string>
     <string name="lut_synthesis_default_preview">Default Preview</string>
     <string name="lut_synthesis_select_gallery">Select Gallery Image</string>
     <string name="lut_synthesis_compare_tip">Long press image to compare with original</string>
@@ -1404,7 +1349,7 @@
     <!-- Presets Panel -->
     <string name="preset_title">Presets</string>
     <string name="preset_new">New Preset</string>
-    <string name="preset_delete_confirm">Are you sure you want to delete this preset?</string>
+    <string name="preset_delete_confirm">Delete this preset?</string>
     <string name="preset_name_hint">Preset name</string>
     <string name="preset_builtin_hasselblad_natural">Hasselblad Natural</string>
     <string name="preset_builtin_portrait">Portrait Style</string>
@@ -1417,7 +1362,7 @@
     <!-- Preset Editor & Management Extensions -->
     <string name="preset_editor_title">Edit Preset</string>
     <string name="preset_new_preset_default">New Preset</string>
-    <string name="preset_name_label">Preset Name</string>
+    <string name="preset_name_label">Preset name</string>
     <string name="preset_restore_defaults">Restore Default Presets</string>
     <string name="preset_restore_defaults_confirm">Restoring default presets will clear all custom modifications. Do you want to continue?</string>
     <string name="preset_custom_badge">Custom</string>
@@ -1442,9 +1387,6 @@
     <string name="settings_raw_max_default_chroma_denoise_description">Adjusts color noise reduction for RAWmax photos.</string>
     <string name="preset_import">Import Preset</string>
     <string name="preset_export">Export Preset</string>
-    <string name="preset_import_success">Imported %1$d presets</string>
-    <string name="preset_import_failed">Failed to import %1$d presets</string>
-    <string name="preset_import_partial">Imported %1$d presets; %2$d failed</string>
     <string name="preset_export_success">Preset exported successfully</string>
     <string name="preset_export_failed">Failed to export preset</string>
     <string name="camera_experience_wizard_title">Choose your camera</string>

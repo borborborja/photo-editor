@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="delete_multiple_confirm">
+        <item quantity="other">ลบ %1$d รายการไหม</item>
+    </plurals>
+    <plurals name="delete_exported_items_count">
+        <item quantity="other">ลบไฟล์ที่ส่งออกแล้ว %1$d ไฟล์ด้วย</item>
+    </plurals>
+    <plurals name="delete_exported_photos_count">
+        <item quantity="other">ลบรูปที่ส่งออกแล้ว %1$d รูปด้วย</item>
+    </plurals>
+    <plurals name="delete_exported_videos_count">
+        <item quantity="other">ลบวิดีโอที่ส่งออกแล้ว %1$d รายการด้วย</item>
+    </plurals>
+    <plurals name="items_selected">
+        <item quantity="other">เลือกแล้ว %1$d รายการ</item>
+    </plurals>
+    <plurals name="raw_dcp_import_partial">
+        <item quantity="other">นำเข้าโปรไฟล์ DCP แล้ว %1$d รายการ ไม่สำเร็จ %2$d รายการ</item>
+    </plurals>
+    <plurals name="lens_override_count">
+        <item quantity="other">ค่าเริ่มต้นและการตั้งค่าเฉพาะเลนส์ %1$d รายการ</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_success_count">
+        <item quantity="other">นำเข้าแบบจำลองสัญญาณรบกวนแล้ว %1$d รายการ</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_partial">
+        <item quantity="other">นำเข้าแบบจำลองสัญญาณรบกวนแล้ว %1$d รายการ ไม่สำเร็จ %2$d รายการ</item>
+    </plurals>
+    <plurals name="apply_lut_success_multiple">
+        <item quantity="other">ใช้ %2$s กับรูปภาพ %1$d รูปแล้ว</item>
+    </plurals>
+    <plurals name="apply_lut_multi_summary">
+        <item quantity="other">รูปภาพ %1$d รูป</item>
+    </plurals>
+    <plurals name="import_success">
+        <item quantity="other">นำเข้าสำเร็จ %1$d รายการ</item>
+    </plurals>
+    <plurals name="import_failed">
+        <item quantity="other">นำเข้าไม่สำเร็จ %1$d รายการ</item>
+    </plurals>
+    <plurals name="paste_settings_complete">
+        <item quantity="other">วางการตั้งค่าแล้ว %1$d จาก %2$d รูป</item>
+    </plurals>
+    <plurals name="lut_creator_local_pairs_count">
+        <item quantity="other">เพิ่มรูปภาพแล้ว %1$d คู่</item>
+    </plurals>
+    <plurals name="preset_import_success">
+        <item quantity="other">นำเข้าพรีเซ็ตแล้ว %1$d รายการ</item>
+    </plurals>
+    <plurals name="preset_import_failed">
+        <item quantity="other">นำเข้าพรีเซ็ตไม่สำเร็จ %1$d รายการ</item>
+    </plurals>
+    <plurals name="preset_import_partial">
+        <item quantity="other">นำเข้าพรีเซ็ตแล้ว %1$d รายการ ไม่สำเร็จ %2$d รายการ</item>
+    </plurals>
+</resources>

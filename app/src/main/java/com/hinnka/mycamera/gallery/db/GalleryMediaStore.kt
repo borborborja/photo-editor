@@ -60,7 +60,7 @@ object GalleryMediaStore {
                         ?.mapNotNull { buildMigrateEntity(appContext, it) }
                         ?.toList()
                         ?: emptyList()
-                    if (entities.isNotEmpty()) dao.upsertAll(entities)
+                    if (entities.isNotEmpty()) dao.insertMissing(entities)
                     prefs.edit().putBoolean(KEY_FILE_INDEXED, true).apply()
                     PLog.d(TAG, "File gallery index complete: ${entities.size} records")
                 }
@@ -101,6 +101,16 @@ object GalleryMediaStore {
         }
     }
 
+    /** Insert only. An earlier directory scan cannot establish that the row is still missing. */
+    internal suspend fun restoreIfMissing(context: Context, photoId: String, metadata: MediaMetadata): Boolean {
+        ensureMigrated(context)
+        return withContext(Dispatchers.IO) {
+            val app = context.applicationContext
+            val dao = GalleryDatabase.getInstance(app).galleryMediaDao()
+            dao.insertMissing(buildEntity(app, photoId, metadata)) != -1L
+        }
+    }
+
     suspend fun updateMetadata(
         context: Context,
         photoId: String,
@@ -134,9 +144,19 @@ object GalleryMediaStore {
         ensureMigrated(context)
         return withContext(Dispatchers.IO) {
             val dao = GalleryDatabase.getInstance(context.applicationContext).galleryMediaDao()
-            dao.queryPage(offset = 0, limit = 1).firstNotNullOfOrNull { entity ->
-                entity.toMediaData(context.applicationContext, entity.toMetadata())
+            // The first row can refer to an unavailable drive or a removed private file.
+            // Read only one row in the common case, then look for the closest usable item.
+            var offset = 0
+            var limit = 1
+            while (true) {
+                val rows = dao.queryPage(offset, limit)
+                rows.firstNotNullOfOrNull { it.toMediaData(context.applicationContext, it.toMetadata()) }
+                    ?.let { return@withContext it }
+                if (rows.size < limit) break
+                offset += rows.size
+                limit = 16
             }
+            null
         }
     }
 
@@ -331,8 +351,10 @@ object GalleryMediaStore {
         val videoFile = File(photoDir, VIDEO_FILE)
         val dngFile = File(photoDir, DNG_FILE)
         val highQualityPhotoFile = File(photoDir, HIGH_QUALITY_PHOTO_FILE)
+        val displayFile = photoFile.takeIf { it.isFile } ?: highQualityPhotoFile.takeIf { it.isFile }
         val thumbnailUri = when {
-            thumbnailFile.exists() -> Uri.fromFile(thumbnailFile)
+            thumbnailFile.isFile -> Uri.fromFile(thumbnailFile)
+            displayFile != null -> Uri.fromFile(displayFile)
             sourceUri != null -> sourceUri.toUri()
             else -> return null
         }
@@ -356,8 +378,10 @@ object GalleryMediaStore {
             )
         }
 
-        val displayFile = photoFile.takeIf { it.exists() } ?: highQualityPhotoFile.takeIf { it.exists() }
         if (displayFile == null) {
+            // A deleted local import may have had only temporary access to the sender's URI.
+            // Source-only records (including deferred RAW previews) still use that URI.
+            if (hasOriginal && !photoDir.isDirectory) return null
             val resolvedSourceUri = sourceUri?.let(Uri::parse) ?: return null
             return MediaData(
                 id = id,

@@ -48,12 +48,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -62,6 +61,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -346,19 +346,17 @@ fun FrameEditorScreen(
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
 
-            ScrollableTabRow(
+            SecondaryScrollableTabRow(
                 selectedTabIndex = selectedTab,
                 containerColor = Color.Transparent,
                 contentColor = Color.White,
                 edgePadding = 16.dp,
                 divider = {},
-                indicator = { positions ->
-                    if (selectedTab < positions.size) {
-                        TabRowDefaults.SecondaryIndicator(
-                            modifier = Modifier.tabIndicatorOffset(positions[selectedTab]),
-                            color = AccentOrange
-                        )
-                    }
+                indicator = {
+                    TabRowDefaults.SecondaryIndicator(
+                        modifier = Modifier.tabIndicatorOffset(selectedTab),
+                        color = AccentOrange
+                    )
                 }
             ) {
                 listOf(
@@ -1458,10 +1456,10 @@ internal fun ColorPickerDialog(
     val hsv = remember(initialColor) {
         FloatArray(3).also { AndroidColor.colorToHSV(initialColor, it) }
     }
-    var hue by remember(initialColor) { mutableStateOf(hsv[0]) }
-    var saturation by remember(initialColor) { mutableStateOf(hsv[1]) }
-    var value by remember(initialColor) { mutableStateOf(hsv[2]) }
-    var alpha by remember(initialColor) { mutableStateOf((initialColor ushr 24) / 255f) }
+    var hue by remember(initialColor) { mutableFloatStateOf(hsv[0]) }
+    var saturation by remember(initialColor) { mutableFloatStateOf(hsv[1]) }
+    var value by remember(initialColor) { mutableFloatStateOf(hsv[2]) }
+    var alpha by remember(initialColor) { mutableFloatStateOf((initialColor ushr 24) / 255f) }
     var selectedColor by remember(initialColor) { mutableIntStateOf(initialColor) }
     var colorHexText by remember(initialColor) { mutableStateOf(colorToHex(initialColor)) }
     val isColorHexError = parseColorHexInput(colorHexText) == null

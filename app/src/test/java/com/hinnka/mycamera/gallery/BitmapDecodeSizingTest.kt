@@ -19,6 +19,21 @@ class BitmapDecodeSizingTest {
     }
 
     @Test
+    fun exactEdgeIsNotReducedByFloatingPointRounding() {
+        assertEquals(BitmapDecodeTarget(720, 360), calculateBitmapDecodeTarget(1142, 571, 720, assumedBytesPerPixel = 4))
+        assertEquals(BitmapDecodeTarget(540, 1080), calculateBitmapDecodeTarget(1070, 2140, 1080, assumedBytesPerPixel = 4))
+        assertEquals(BitmapDecodeTarget(4096, 4096), calculateBitmapDecodeTarget(4237, 4237, 4096, assumedBytesPerPixel = 4))
+    }
+
+    @Test
+    fun thinPanoramasHonorBothTheByteBudgetAndTheRequestedEdge() {
+        val width = Int.MAX_VALUE
+        assertEquals(BitmapDecodeTarget(8, 1), calculateBitmapDecodeTarget(width, 1, 100, 32, 4))
+        assertEquals(BitmapDecodeTarget(1, 8), calculateBitmapDecodeTarget(1, width, 100, 32, 4))
+        assertEquals(BitmapDecodeTarget(1, 1), calculateBitmapDecodeTarget(width, width, 100, 4, 4))
+    }
+
+    @Test
     fun hdrByteBudgetCanTightenLongEdgeLimit() {
         val byteBudget = 80L * 1024L * 1024L
         val target = calculateBitmapDecodeTarget(

@@ -17,7 +17,7 @@
     <string name="aspect_ratio">アスペクト比</string>
     
     <!-- Permissions -->
-    <string name="camera_permission_required">カメラとマイクの権限が必要です</string>
+    <string name="camera_permission_required">写真を撮るにはカメラへのアクセスを許可してください。</string>
     <string name="grant_permission">権限を許可</string>
     
     <!-- Zoom -->
@@ -44,14 +44,11 @@
     <string name="save">保存</string>
     <string name="crop">切り抜き</string>
     <string name="delete_confirm">この写真を削除しますか？</string>
-    <string name="delete_multiple_confirm">%d枚の写真を削除しますか？</string>
-    <string name="delete_exported_videos_count">エクスポートされた%d個の動画も削除する</string>
     <string name="no_photos">写真がありません</string>
     <string name="photo_info">写真情報</string>
     <string name="filter">LUT</string>
     <string name="export_confirm">LUTを適用した状態で書き出しますか？</string>
-    <string name="items_selected">%d個選択済み</string>
-    <string name="selected">選択済み</string>
+    <string name="selected_option">選択済み</string>
     <string name="imported">インポート済み</string>
     <string name="photo_info_date">日付</string>
     <string name="photo_info_resolution">解像度</string>
@@ -77,7 +74,7 @@
     <string name="default_from_photo">写真のデフォルトを使用</string>
     <string name="font_option">フォント</string>
     <string name="default_text">デフォルト</string>
-    <string name="custom_import">インポート...</string>
+    <string name="custom_import">インポート…</string>
     
     <!-- Settings -->
     <string name="settings_title">設定</string>
@@ -130,7 +127,7 @@
     <string name="settings_photo_quality_description">JPEG圧縮の品質を選択します (高いほど高画質ですが、ファイルサイズが大きくなります)</string>
     <string name="settings_background">背景</string>
     <string name="settings_background_description">アプリの背景画像を変更します</string>
-    <string name="settings_custom_background">カスタム...</string>
+    <string name="settings_custom_background">カスタム…</string>
     
     <!-- LUT -->
     <string name="filter_intensity">LUT強度</string>
@@ -226,14 +223,11 @@
     <string name="edit_category">カテゴリを編集</string>
     <string name="batch_edit_category">カテゴリを一括編集</string>
     <string name="drag_to_reorder_categories">ハンドルをドラッグしてタブを並べ替えます</string>
-    <string name="selected_count">%d個選択中</string>
     <string name="category">カテゴリ</string>
     <string name="category_management_title">カテゴリ管理</string>
     <string name="new_category">新規カテゴリ</string>
     <string name="category_name">カテゴリ名</string>
     <string name="import_to_category">カテゴリにインポート</string>
-    <string name="import_success">%d個のアイテムをインポートしました</string>
-    <string name="import_failed">インポート失敗: %d個のアイテム</string>
     <string name="common_categories">共通カテゴリ</string>
     <string name="delete_category_title">カテゴリ削除</string>
     <string name="delete_category_message">カテゴリ「%s」を削除してもよろしいですか？このカテゴリ内のLUTは未分類にリセットされます。</string>
@@ -283,9 +277,6 @@
     <string name="settings_raw_max_default_sharpening_description">RAWmax 撮影の現像時に適用するデフォルトのシャープネスです。</string>
     <string name="preset_import">プリセットをインポート</string>
     <string name="preset_export">プリセットをエクスポート</string>
-    <string name="preset_import_success">%1$d 件のプリセットをインポートしました</string>
-    <string name="preset_import_failed">%1$d 件のプリセットをインポートできませんでした</string>
-    <string name="preset_import_partial">%1$d 件をインポート、%2$d 件は失敗しました</string>
     <string name="preset_export_success">プリセットをエクスポートしました</string>
     <string name="preset_export_failed">プリセットをエクスポートできませんでした</string>
     <string name="video_preview_failed">動画のプレビューを読み込めませんでした。</string>

@@ -145,7 +145,7 @@ fun LutSynthesisScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Black,
                     titleContentColor = Color.White
                 )
@@ -450,7 +450,7 @@ fun LutSynthesisScreen(
                         viewModel.updateColorRecipe(com.hinnka.mycamera.model.ColorRecipeParams())
                     },
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                    border = ButtonDefaults.outlinedButtonBorder.copy(brush = SolidColor(Color.White.copy(alpha = 0.3f))),
+                    border = ButtonDefaults.outlinedButtonBorder(enabled = true).copy(brush = SolidColor(Color.White.copy(alpha = 0.3f))),
                     shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.weight(1f)
                 ) {
@@ -529,7 +529,7 @@ fun LutSynthesisScreen(
                     }
                 }
 
-                Divider(color = Color.White.copy(alpha = 0.1f), modifier = Modifier.padding(vertical = 8.dp))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.1f), modifier = Modifier.padding(vertical = 8.dp))
 
                 LutSelector(
                     availableLuts = availableLuts,

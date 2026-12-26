@@ -3,6 +3,7 @@ package com.hinnka.mycamera.phantom
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import com.hinnka.mycamera.utils.finishWithoutAnimation
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
@@ -46,7 +47,6 @@ class PhantomShortcutActivity : Activity() {
                 }
             }
         }
-        finish()
-        overridePendingTransition(0, 0)
+        finishWithoutAnimation()
     }
 }

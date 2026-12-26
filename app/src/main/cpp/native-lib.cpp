@@ -12,11 +12,14 @@
 #include <cmath>
 #include <chrono>
 #include <cstring>
+#include <cstdlib>
+#include <sys/system_properties.h>
 #include <exception>
 #include <fstream>
 #include <jni.h>
 #include <limits>
 #include <map>
+#include <memory>
 #include <omp.h>
 #include <string>
 #include <turbojpeg.h>
@@ -1971,6 +1974,91 @@ static unsigned char mapCfaPatternToLibRaw(int cfaPattern) {
 }
 
 extern "C" {
+
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *, void *) {
+  // On an x86 Android host running this ARM64 library through the native
+  // bridge, the CPU topology belongs to the host. LLVM OpenMP aborts in
+  // __kmp_aux_affinity_initialize before the first parallel loop. Let the
+  // scheduler place workers there, retaining normal OpenMP on ARM devices.
+  char abi[PROP_VALUE_MAX] = {};
+  if (__system_property_get("ro.product.cpu.abi", abi) > 0 &&
+      std::strncmp(abi, "x86", 3) == 0) {
+    setenv("KMP_AFFINITY", "disabled", 0);
+  }
+  return JNI_VERSION_1_6;
+}
+
+// Develop the actual sensor samples on devices without the GLES 3.1 compute
+// pipeline. Unlike unpack_thumb(), dcraw_process() also honours sensor WB,
+// orientation, exposure and wavelet noise reduction on a RAW-only file.
+JNIEXPORT jobject JNICALL
+Java_com_hinnka_mycamera_fossin_EditorRawDecoder_developNative(
+    JNIEnv *env, jobject, jstring path, jint maxEdge, jboolean autoWb,
+    jfloat exposure, jfloat denoise) {
+  try {
+    LibRaw decoder;
+    const char *name = env->GetStringUTFChars(path, nullptr);
+    if (!name) return nullptr;
+    std::string file(name);
+    env->ReleaseStringUTFChars(path, name);
+    if (decoder.open_file(file.c_str()) != LIBRAW_SUCCESS) return nullptr;
+    const auto &size = decoder.imgdata.sizes;
+    if (size.width == 0 || size.height == 0 ||
+        static_cast<uint64_t>(size.raw_width) * size.raw_height > 128u * 1024 * 1024)
+      return nullptr;
+
+    auto &params = decoder.imgdata.params;
+    params.output_color = 1; // sRGB
+    params.output_bps = 8;
+    params.gamm[0] = 1.0 / 2.4;
+    params.gamm[1] = 12.92;
+    params.use_auto_wb = autoWb;
+    params.use_camera_wb = !autoWb;
+    params.no_auto_bright = 1;
+    params.bright = std::exp2(std::clamp(exposure, -4.0f, 4.0f));
+    params.threshold = 180.0f * std::clamp(denoise, 0.0f, 1.0f);
+    params.half_size = maxEdge > 0 && std::max(size.width, size.height) / 2 >= maxEdge;
+    if (decoder.unpack() != LIBRAW_SUCCESS || decoder.dcraw_process() != LIBRAW_SUCCESS)
+      return nullptr;
+
+    int error = LIBRAW_SUCCESS;
+    std::unique_ptr<libraw_processed_image_t, decltype(&LibRaw::dcraw_clear_mem)>
+        image(decoder.dcraw_make_mem_image(&error), &LibRaw::dcraw_clear_mem);
+    if (error != LIBRAW_SUCCESS || !image || image->type != LIBRAW_IMAGE_BITMAP ||
+        image->bits != 8 || (image->colors != 3 && image->colors != 1) ||
+        !image->width || !image->height ||
+        static_cast<uint64_t>(image->height) * image->width * image->colors > image->data_size)
+      return nullptr;
+
+    // Release the linear image before allocating the Android display buffer.
+    decoder.recycle();
+    const int width = image->width;
+    const int height = image->height;
+    jobject result = createArgb8888Bitmap(env, width, height);
+    if (!result) return nullptr;
+    AndroidBitmapInfo info{};
+    void *pixels = nullptr;
+    if (AndroidBitmap_getInfo(env, result, &info) != ANDROID_BITMAP_RESULT_SUCCESS ||
+        AndroidBitmap_lockPixels(env, result, &pixels) != ANDROID_BITMAP_RESULT_SUCCESS)
+      return nullptr;
+    const int channels = image->colors;
+    for (int y = 0; y < height; ++y) {
+      auto *out = static_cast<uint8_t *>(pixels) + y * info.stride;
+      const uint8_t *in = image->data + static_cast<size_t>(y) * width * channels;
+      for (int x = 0; x < width; ++x, in += channels, out += 4) {
+        out[0] = in[0];
+        out[1] = channels == 1 ? in[0] : in[1];
+        out[2] = channels == 1 ? in[0] : in[2];
+        out[3] = 255;
+      }
+    }
+    AndroidBitmap_unlockPixels(env, result);
+    return result;
+  } catch (...) {
+    LOGE("Native RAW development failed");
+    return nullptr;
+  }
+}
 
 /**
  * 带有保存到本地文件的 JPG 压缩版本的 processToBitmap

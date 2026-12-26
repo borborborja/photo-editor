@@ -49,45 +49,19 @@ data class CaptureInfo(
      * 格式化曝光时间为可读字符串
      * 例如：1/1000s, 1/60s, 1s, 2s
      */
-    fun formatExposureTime(): String? {
-        val exposureNs = exposureTime ?: return null
-        val exposureSec = exposureNs / 1_000_000_000.0
-        
-        return when {
-            exposureSec >= 1.0 -> "${exposureSec.toInt()}s"
-            exposureSec >= 0.1 -> String.format("%.1fs", exposureSec)
-            else -> {
-                val denominator = (1.0 / exposureSec).toInt()
-                "1/${denominator}s"
-            }
-        }
-    }
-    
+    fun formatExposureTime(): String? = CaptureValues.shutter(exposureTime)
+
     /**
      * 格式化光圈为可读字符串
      * 例如：f/1.8, f/2.8
      */
-    fun formatAperture(): String? {
-        val f = aperture ?: return null
-        return if (f == f.toInt().toFloat()) {
-            "f/${f.toInt()}"
-        } else {
-            "f/${String.format("%.1f", f)}"
-        }
-    }
-    
+    fun formatAperture(): String? = CaptureValues.aperture(aperture)
+
     /**
      * 格式化焦距为可读字符串
      * 例如：24mm, 50mm
      */
-    fun formatFocalLength(): String? {
-        val fl = focalLength ?: return null
-        return if (fl == fl.toInt().toFloat()) {
-            "${fl.toInt()}mm"
-        } else {
-            String.format("%.1fmm", fl)
-        }
-    }
+    fun formatFocalLength(): String? = CaptureValues.focalLength(focalLength)
 
     /**
      * 格式化35mm等效焦距为可读字符串

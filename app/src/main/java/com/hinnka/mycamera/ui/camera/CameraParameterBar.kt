@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.sp
 import com.hinnka.mycamera.camera.CameraState
 import com.hinnka.mycamera.camera.CameraUtils
 import com.hinnka.mycamera.ui.components.PhysicalButton
+import java.util.Locale
 
 internal val CameraParameterValuesOverlayHeight = 24.dp
 
@@ -192,8 +193,8 @@ internal fun formatFocusDistance(value: Float): String {
     return if (value <= 0.01f) "∞"
     else {
         val meters = 1.0f / value
-        if (meters >= 1.0f) String.format("%.1fm", meters)
-        else String.format("%dcm", (meters * 100).toInt())
+        if (meters >= 1.0f) String.format(Locale.getDefault(), "%.1fm", meters)
+        else String.format(Locale.getDefault(), "%dcm", (meters * 100).toInt())
     }
 }
 

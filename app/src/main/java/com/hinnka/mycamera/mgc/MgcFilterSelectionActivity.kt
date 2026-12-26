@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
+import com.hinnka.mycamera.utils.finishWithoutAnimation
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -133,12 +134,6 @@ class MgcFilterSelectionActivity : ComponentActivity() {
             }
             isSaving = false
         }
-    }
-
-    private fun finishWithoutAnimation() {
-        finish()
-        @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
     }
 
     companion object {

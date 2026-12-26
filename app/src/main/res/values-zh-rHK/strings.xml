@@ -67,7 +67,7 @@
     <string name="video_bitrate_chip">碼率</string>
 
     <!-- Permissions -->
-    <string name="camera_permission_required">需要相機和麥克風權限</string>
+    <string name="camera_permission_required">請允許取用相機以拍照。</string>
     <string name="grant_permission">授予權限</string>
 
     <!-- Zoom -->
@@ -122,16 +122,12 @@
     <string name="crop_straighten_range_zero">0°</string>
     <string name="crop_straighten_range_max">+45°</string>
     <string name="delete_confirm">刪除這張相片嗎？</string>
-    <string name="delete_multiple_confirm">刪除 %d 張相片嗎？</string>
-    <string name="delete_exported_photos_count">同時刪除 %d 張已匯出相片</string>
-    <string name="delete_exported_videos_count">同時刪除 %d 個已匯出影片</string>
     <string name="no_photos">暫無相片</string>
     <string name="photo_info">相片資訊</string>
     <string name="video_info">影片資訊</string>
     <string name="filter">LUT</string>
     <string name="export_confirm">匯出已應用濾鏡的相片嗎？</string>
-    <string name="items_selected">已選擇 %d</string>
-    <string name="selected">已選擇</string>
+    <string name="selected_option">已選擇</string>
     <string name="imported">匯入</string>
     <string name="photo_info_date">拍攝時間</string>
     <string name="photo_info_resolution">解析度</string>
@@ -166,7 +162,7 @@
     <string name="default_from_photo">預設讀取相片資訊</string>
     <string name="font_option">字體</string>
     <string name="default_text">預設</string>
-    <string name="custom_import">匯入...</string>
+    <string name="custom_import">匯入…</string>
 
     <!-- Settings -->
     <string name="settings_title">設定</string>
@@ -259,7 +255,6 @@
     <string name="raw_dcp_import">匯入 DCP</string>
     <string name="raw_dcp_import_success">已匯入 DCP：%1$s</string>
     <string name="raw_dcp_import_success_count">已匯入 %1$d 個 DCP 配置</string>
-    <string name="raw_dcp_import_partial">已匯入 %1$d 個 DCP 配置，%2$d 個失敗</string>
     <string name="raw_dcp_import_failed">匯入 DCP 失敗</string>
     <string name="raw_dcp_delete_success">已刪除 DCP</string>
     <string name="raw_dcp_delete_failed">刪除 DCP 失敗</string>
@@ -267,7 +262,6 @@
     <string name="raw_dcp_scope_current_lens">當前鏡頭</string>
     <string name="raw_dcp_scope_current_lens_named">當前鏡頭：%1$s</string>
     <string name="raw_dcp_unified_title">統一 DCP</string>
-    <string name="raw_dcp_summary_with_overrides">統一 + %1$d 個鏡頭覆蓋</string>
     <string name="raw_dcp_lens_uses_unified">使用統一配置：%1$s</string>
     <string name="raw_dcp_lens_override_value">單獨配置：%1$s</string>
     <string name="raw_dcp_use_unified">使用統一 DCP（%1$s）</string>
@@ -304,7 +298,7 @@
     <string name="settings_storage_path_title">%1$s儲存路徑</string>
     <string name="settings_storage_path_description">選擇%1$s的儲存位置</string>
     <string name="settings_storage_path_dcim">預設（DCIM/PhotonCamera）</string>
-    <string name="settings_storage_path_external_tree">資料夾...</string>
+    <string name="settings_storage_path_external_tree">資料夾…</string>
     <string name="settings_storage_path_external_selected">資料夾：%1$s</string>
     <string name="settings_storage_path_permission_failed">無法儲存資料夾權限</string>
     <string name="settings_auto_save">拍攝后自動儲存</string>
@@ -564,20 +558,18 @@
     <string name="settings_restore_settings_description">從之前的備份 ZIP 檔案中還原。應用可能需要重啟才能生效。</string>
     <string name="backup_success">備份成功</string>
     <string name="backup_failed">備份失敗</string>
-    <string name="backup_in_progress">正在備份設定和自訂內容...</string>
+    <string name="backup_in_progress">正在備份設定和自訂內容…</string>
     <string name="restore_success">還原成功，請重新啟動應用。</string>
     <string name="restore_failed">還原失敗</string>
-    <string name="restore_in_progress">正在還原設定和自訂內容...</string>
+    <string name="restore_in_progress">正在還原設定和自訂內容…</string>
     <string name="filter_management_title">濾鏡管理</string>
     <string name="video_lut_management_title">影片 LUT 管理</string>
     <string name="apply_lut_title">應用 LUT</string>
-    <string name="apply_lut_processing">正在應用 LUT...</string>
-    <string name="apply_lut_processing_progress">正在應用 LUT...（%1$d/%2$d）</string>
+    <string name="apply_lut_processing">正在應用 LUT…</string>
+    <string name="apply_lut_processing_progress">正在應用 LUT…（%1$d/%2$d）</string>
     <string name="apply_lut_processing_progress_detail">正在處理第 %1$d / %2$d 張相片</string>
     <string name="apply_lut_success">已應用 %1$s</string>
-    <string name="apply_lut_success_multiple">已將 %2$s 應用到 %1$d 張相片</string>
     <string name="apply_lut_failed">應用 LUT 失敗</string>
-    <string name="apply_lut_multi_summary">%1$d 張相片</string>
     <string name="apply_lut_permission_title">需要檔案訪問權限</string>
     <string name="apply_lut_permission_message">通過分享圖片應用 LUT 依賴檔案管理權限，請先為應用授予訪問權限。</string>
     <string name="apply_lut_permission_confirm">去授權</string>
@@ -607,9 +599,7 @@
     <string name="edit_category">編輯分類</string>
     <string name="batch_edit_category">批量編輯分類</string>
     <string name="drag_to_reorder_categories">拖動圖標調整 Tab 顯示順序</string>
-    <string name="selected_count">已選擇 %d</string>
     <string name="category">分類</string>
-    <string name="import_failed">匯入失敗: %d 個項目</string>
     <string name="common_categories">已有分類</string>
     <string name="delete_category_title">刪除分類</string>
     <string name="delete_category_message">確認刪除分類 "%s"？該分類下的濾鏡將被設為未分類。</string>
@@ -634,7 +624,6 @@
     <string name="paste_settings_success">已貼上設定</string>
     <string name="copy_settings_failed">複製設定失敗</string>
     <string name="paste_settings_failed">貼上設定失敗</string>
-    <string name="paste_settings_complete">已向 %2$d 張相片中的 %1$d 張貼上設定</string>
     <string name="pasting_settings_progress">正在貼上設定 · %1$d/%2$d</string>
     <string name="exporting_progress">正在匯出 · %1$d/%2$d</string>
     <string name="discard">放棄</string>
@@ -772,17 +761,17 @@
     <string name="settings_donation_description">支援 Photon Camera 的持續開發</string>
     <string name="settings_check_update">檢查更新</string>
     <string name="settings_check_update_description">當前版本：%1$s</string>
-    <string name="settings_check_update_running">正在檢查并下載更新...</string>
-    <string name="update_checking">正在檢查更新...</string>
+    <string name="settings_check_update_running">正在檢查并下載更新…</string>
+    <string name="update_checking">正在檢查更新…</string>
     <string name="update_no_update">已是最新版本</string>
-    <string name="update_downloading">發現新版本，正在下載 APK...</string>
+    <string name="update_downloading">發現新版本，正在下載 APK…</string>
     <string name="update_failed">更新失敗，請稍后重試</string>
     <string name="update_ready_title">更新已就緒</string>
     <string name="update_ready_message">更新 APK 已下載完成，現在安裝嗎？</string>
     <string name="update_install_now">安裝</string>
     <string name="update_install_permission_hint">請允許本應用安裝未知應用，然后再次點擊安裝。</string>
     <string name="settings_background_description">更改應用背景圖</string>
-    <string name="settings_custom_background">自訂...</string>
+    <string name="settings_custom_background">自訂…</string>
     <string name="settings_capture_button">拍攝按鈕</string>
     <string name="settings_capture_button_description">可使用預設樣式、自訂顏色或圖片；錄影按鈕仍保留標準紅色狀態。</string>
     <string name="settings_capture_button_default">預設</string>
@@ -834,7 +823,6 @@
     <string name="new_category">新建分類</string>
     <string name="category_name">分類名稱</string>
     <string name="import_to_category">匯入至分類</string>
-    <string name="import_success">成功匯入 %d 個項目</string>
     <string name="settings_default_focal_length">預設焦段</string>
     <string name="settings_raw_exposure_compensation">曝光補償</string>
     <string name="settings_raw_highlights_adjustment">高光</string>
@@ -992,7 +980,6 @@
     <string name="lut_creator_local_step_select_source_desc">先選擇未加風格的原圖。選擇完成后會立即進入下一步，繼續選擇對應的效果圖。</string>
     <string name="lut_creator_local_step_select_target">步驟 2：選擇效果圖</string>
     <string name="lut_creator_local_step_select_target_desc">當前這一步要選效果圖。請盡量選擇與剛才原圖構圖、場景一致的版本。</string>
-    <string name="lut_creator_local_pairs_count">已添加 %1$d 組圖片</string>
     <string name="lut_creator_local_pending_target">當前有 1 組還差效果圖</string>
     <string name="lut_creator_local_ready_status">可以繼續添加圖片組，或直接開始分析</string>
     <string name="lut_creator_start_local_analysis">開始本地分析</string>
@@ -1069,7 +1056,7 @@
     <string name="ai_service">AI服務</string>
     <string name="ai_denoise_title">AI 深度降噪</string>
     <string name="ai_denoise_description">使用神經網路重構畫質細節</string>
-    <string name="ai_denoise_processing">正在處理... %1$.1f%%</string>
+    <string name="ai_denoise_processing">正在處理… %1$.1f%%</string>
     <string name="ai_denoise_failed">AI 降噪失敗</string>
 
     <!-- 測光模式 -->
@@ -1099,7 +1086,7 @@
     <string name="lut_synthesis_bake_params">調色參數烘焙</string>
     <string name="lut_synthesis_empty_layers">暫無疊加的 LUT 圖層。點擊下方“+”號添加。</string>
     <string name="lut_synthesis_enter_name">輸入 LUT 資訊</string>
-    <string name="lut_synthesis_saving">正在合成并匯出 LUT...</string>
+    <string name="lut_synthesis_saving">正在合成并匯出 LUT…</string>
     <string name="lut_synthesis_default_preview">預設預覽圖</string>
     <string name="lut_synthesis_select_gallery">相簿選擇預覽圖</string>
     <string name="lut_synthesis_compare_tip">長按預覽圖對比原圖</string>
@@ -1130,7 +1117,7 @@
     <!-- Presets Panel -->
     <string name="preset_title">預設</string>
     <string name="preset_new">新建預設</string>
-    <string name="preset_delete_confirm">確定要刪除該預設嗎？</string>
+    <string name="preset_delete_confirm">刪除此預設？</string>
     <string name="preset_name_hint">預設名稱</string>
     <string name="preset_builtin_hasselblad_natural">哈蘇自然</string>
     <string name="preset_builtin_portrait">日系肖像</string>
@@ -1166,9 +1153,6 @@
     <string name="settings_raw_max_default_chroma_denoise_description">調整 RAWmax 相片的彩色雜訊抑制強度。</string>
     <string name="preset_import">匯入預設</string>
     <string name="preset_export">匯出預設</string>
-    <string name="preset_import_success">已成功匯入 %1$d 個預設</string>
-    <string name="preset_import_failed">%1$d 個預設匯入失敗</string>
-    <string name="preset_import_partial">已匯入 %1$d 個預設，%2$d 個失敗</string>
     <string name="preset_export_success">預設匯出成功</string>
     <string name="preset_export_failed">預設匯出失敗</string>
     <string name="video_preview_failed">無法載入影片預覽。</string>

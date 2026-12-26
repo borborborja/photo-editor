@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="delete_multiple_confirm">
+        <item quantity="one">Supprimer %1$d élément ?</item>
+        <item quantity="many">Supprimer %1$d éléments ?</item>
+        <item quantity="other">Supprimer %1$d éléments ?</item>
+    </plurals>
+    <plurals name="delete_exported_items_count">
+        <item quantity="one">Supprimer aussi %1$d fichier exporté</item>
+        <item quantity="many">Supprimer aussi %1$d fichiers exportés</item>
+        <item quantity="other">Supprimer aussi %1$d fichiers exportés</item>
+    </plurals>
+    <plurals name="delete_exported_photos_count">
+        <item quantity="one">Supprimer aussi %1$d photo exportée</item>
+        <item quantity="many">Supprimer aussi %1$d photos exportées</item>
+        <item quantity="other">Supprimer aussi %1$d photos exportées</item>
+    </plurals>
+    <plurals name="delete_exported_videos_count">
+        <item quantity="one">Supprimer aussi %1$d vidéo exportée</item>
+        <item quantity="many">Supprimer aussi %1$d vidéos exportées</item>
+        <item quantity="other">Supprimer aussi %1$d vidéos exportées</item>
+    </plurals>
+    <plurals name="items_selected">
+        <item quantity="one">%1$d sélectionné</item>
+        <item quantity="many">%1$d sélectionnés</item>
+        <item quantity="other">%1$d sélectionnés</item>
+    </plurals>
+    <plurals name="raw_dcp_import_partial">
+        <item quantity="one">%1$d profil DCP importé. Échecs · %2$d</item>
+        <item quantity="many">%1$d profils DCP importés. Échecs · %2$d</item>
+        <item quantity="other">%1$d profils DCP importés. Échecs · %2$d</item>
+    </plurals>
+    <plurals name="lens_override_count">
+        <item quantity="one">Par défaut et %1$d exception par objectif</item>
+        <item quantity="many">Par défaut et %1$d exceptions par objectif</item>
+        <item quantity="other">Par défaut et %1$d exceptions par objectif</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_success_count">
+        <item quantity="one">%1$d modèle de bruit importé</item>
+        <item quantity="many">%1$d modèles de bruit importés</item>
+        <item quantity="other">%1$d modèles de bruit importés</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_partial">
+        <item quantity="one">%1$d modèle de bruit importé. Échecs · %2$d</item>
+        <item quantity="many">%1$d modèles de bruit importés. Échecs · %2$d</item>
+        <item quantity="other">%1$d modèles de bruit importés. Échecs · %2$d</item>
+    </plurals>
+    <plurals name="apply_lut_success_multiple">
+        <item quantity="one">%2$s appliqué à %1$d photo</item>
+        <item quantity="many">%2$s appliqué à %1$d photos</item>
+        <item quantity="other">%2$s appliqué à %1$d photos</item>
+    </plurals>
+    <plurals name="apply_lut_multi_summary">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="many">%1$d photos</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <plurals name="import_success">
+        <item quantity="one">%1$d élément importé</item>
+        <item quantity="many">%1$d éléments importés</item>
+        <item quantity="other">%1$d éléments importés</item>
+    </plurals>
+    <plurals name="import_failed">
+        <item quantity="one">Impossible d’importer %1$d élément</item>
+        <item quantity="many">Impossible d’importer %1$d éléments</item>
+        <item quantity="other">Impossible d’importer %1$d éléments</item>
+    </plurals>
+    <plurals name="paste_settings_complete">
+        <item quantity="one">Réglages collés sur %1$d photo sur %2$d</item>
+        <item quantity="many">Réglages collés sur %1$d photos sur %2$d</item>
+        <item quantity="other">Réglages collés sur %1$d photos sur %2$d</item>
+    </plurals>
+    <plurals name="lut_creator_local_pairs_count">
+        <item quantity="one">%1$d paire d’images ajoutée</item>
+        <item quantity="many">%1$d paires d’images ajoutées</item>
+        <item quantity="other">%1$d paires d’images ajoutées</item>
+    </plurals>
+    <plurals name="preset_import_success">
+        <item quantity="one">%1$d préréglage importé</item>
+        <item quantity="many">%1$d préréglages importés</item>
+        <item quantity="other">%1$d préréglages importés</item>
+    </plurals>
+    <plurals name="preset_import_failed">
+        <item quantity="one">Impossible d’importer %1$d préréglage</item>
+        <item quantity="many">Impossible d’importer %1$d préréglages</item>
+        <item quantity="other">Impossible d’importer %1$d préréglages</item>
+    </plurals>
+    <plurals name="preset_import_partial">
+        <item quantity="one">%1$d préréglage importé. Échecs · %2$d</item>
+        <item quantity="many">%1$d préréglages importés. Échecs · %2$d</item>
+        <item quantity="other">%1$d préréglages importés. Échecs · %2$d</item>
+    </plurals>
+</resources>

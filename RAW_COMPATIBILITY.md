@@ -12,10 +12,20 @@ the camera firmware and the file being intact. A recognised filename makes the e
 sensor-data development over an embedded JPEG preview; it is not a claim that every model in a
 family is supported.
 
-For a new or unusual camera, import the original file directly. If it cannot be developed, the
-editor may still show an embedded preview where Android can decode one; this fallback does not
-claim RAW controls or replace the original in the editable project. Keep a DNG or original+sidecar
-archive when maximum long-term portability matters.
+For a new or unusual camera, import the original file directly. A file identified as RAW
+is first offered to the sensor decoder. On a suitable GLES 3.1 device the editor tries the
+GPU pipeline. It can use the native LibRaw pipeline on GLES 3.0 or after a failed initial
+GPU decode. The project records the engine and development controls. A different engine or
+GPU driver can produce different colour and noise characteristics.
+
+A JPEG or PNG with an incorrect RAW label can still open as a regular photo if the platform
+identifies the raster format. A DNG that only offers a thumbnail cannot silently replace
+the sensor source of a RAW project. If development fails, keep the original and try a compatible
+DNG conversion on a copy. ZIP export preserves the original and development settings.
+
+The installed-app tests use a generated RGGB DNG without an embedded JPEG. They exercise exposure,
+reopening, cropping and exporting on both graphics paths. They cannot establish compatibility
+with every proprietary container or camera firmware.
 
 The unit tests cover family detection and the importer always keeps an unknown extension eligible
 for the decoder fallback. Device/camera regression samples can be added without changing the app's

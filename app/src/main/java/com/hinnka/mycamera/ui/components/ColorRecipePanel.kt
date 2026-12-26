@@ -36,6 +36,7 @@ import com.hinnka.mycamera.model.ColorPaletteState
 import com.hinnka.mycamera.model.ColorRecipeParams
 import com.hinnka.mycamera.model.EffectParams
 import com.hinnka.mycamera.model.RecipeParam
+import java.util.Locale
 
 private enum class RecipePanelTab {
     PALETTE,
@@ -819,10 +820,10 @@ fun ColorRecipeSlider(
  */
 private fun formatParamValue(param: RecipeParam, value: Float): String {
     return when (param) {
-        RecipeParam.EXPOSURE -> String.format("%.1f EV", value)
+        RecipeParam.EXPOSURE -> String.format(Locale.getDefault(), "%.1f EV", value)
         RecipeParam.CONTRAST,
         RecipeParam.SATURATION,
-        RecipeParam.COLOR -> String.format("%.2f", value)
+        RecipeParam.COLOR -> String.format(Locale.getDefault(), "%.2f", value)
 
         RecipeParam.TEMPERATURE,
         RecipeParam.TINT,
@@ -867,9 +868,9 @@ private fun formatParamValue(param: RecipeParam, value: Float): String {
         RecipeParam.CLARITY,
         RecipeParam.VIGNETTE -> {
             if (value >= 0) {
-                String.format("+%.2f", value)
+                String.format(Locale.getDefault(), "+%.2f", value)
             } else {
-                String.format("%.2f", value)
+                String.format(Locale.getDefault(), "%.2f", value)
             }
         }
 
@@ -883,9 +884,9 @@ private fun formatParamValue(param: RecipeParam, value: Float): String {
         RecipeParam.SOFT_LIGHT,
         RecipeParam.HDF,
         RecipeParam.HALATION,
-        RecipeParam.CHROMATIC_ABERRATION -> String.format("%.2f", value)
+        RecipeParam.CHROMATIC_ABERRATION -> String.format(Locale.getDefault(), "%.2f", value)
 
-        RecipeParam.LUT_INTENSITY -> String.format("%.2f", value)
+        RecipeParam.LUT_INTENSITY -> String.format(Locale.getDefault(), "%.2f", value)
     }
 }
 

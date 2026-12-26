@@ -29,41 +29,28 @@ internal fun calculateBitmapDecodeTarget(
         "maxByteCount must fit at least one pixel"
     }
 
-    var scale = 1.0
-    maxEdge?.let { edge ->
-        val sourceLongEdge = maxOf(sourceWidth, sourceHeight)
-        if (sourceLongEdge > edge) {
-            scale = edge.toDouble() / sourceLongEdge.toDouble()
-        }
+    val longEdge = maxOf(sourceWidth, sourceHeight)
+    val edge = minOf(maxEdge ?: longEdge, longEdge)
+    // Multiplying a floating-point ratio back by the source can turn 720 into
+    // 719.999999. Integer products of two positive Int dimensions fit in a Long.
+    fun scaled(dimension: Int) = (dimension.toLong() * edge / longEdge).toInt().coerceAtLeast(1)
+    val target = BitmapDecodeTarget(scaled(sourceWidth), scaled(sourceHeight))
+    if (maxByteCount == null || target.width.toLong() * target.height <= maxByteCount / assumedBytesPerPixel) {
+        return target
     }
 
-    maxByteCount?.let { byteBudget ->
-        val projectedByteCount = sourceWidth.toDouble() * sourceHeight.toDouble() *
-            scale * scale * assumedBytesPerPixel.toDouble()
-        if (projectedByteCount > byteBudget.toDouble()) {
-            scale *= sqrt(byteBudget.toDouble() / projectedByteCount)
-        }
-    }
-
-    if (scale >= 1.0) {
-        return BitmapDecodeTarget(sourceWidth, sourceHeight)
-    }
-
+    val scale = sqrt(maxByteCount.toDouble() / assumedBytesPerPixel / sourceWidth / sourceHeight)
     var targetWidth = floor(sourceWidth * scale).toInt().coerceAtLeast(1)
     var targetHeight = floor(sourceHeight * scale).toInt().coerceAtLeast(1)
 
-    // Floating-point rounding should already keep this under budget. Retain an integer guard so
-    // future changes cannot round a target back above the Canvas-safe allocation size.
-    if (maxByteCount != null) {
-        while (
-            targetWidth.toLong() * targetHeight.toLong() > maxByteCount / assumedBytesPerPixel &&
-            (targetWidth > 1 || targetHeight > 1)
-        ) {
-            if (targetWidth >= targetHeight && targetWidth > 1) {
-                targetWidth--
-            } else if (targetHeight > 1) {
-                targetHeight--
-            }
+    // A very narrow image still needs at least one pixel on each axis. Clamp
+    // the other axis in one step even when the requested budget is very small.
+    val maxPixels = maxByteCount / assumedBytesPerPixel
+    if (targetWidth.toLong() * targetHeight > maxPixels) {
+        if (targetWidth >= targetHeight) {
+            targetWidth = (maxPixels / targetHeight).toInt().coerceAtLeast(1)
+        } else {
+            targetHeight = (maxPixels / targetWidth).toInt().coerceAtLeast(1)
         }
     }
 

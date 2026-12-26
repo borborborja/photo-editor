@@ -26,7 +26,7 @@ object OrientationObserver {
         private set
 
     // 存储旋转角度，用于UI旋转
-    var rotationDegrees by mutableStateOf(0f)
+    var rotationDegrees by mutableFloatStateOf(0f)
         private set
 
     // 未经过平放阈值过滤的连续设备姿态传感器角，用于 PhysicalButton 材质高光。
@@ -35,7 +35,7 @@ object OrientationObserver {
         private set
 
     // 存储拍摄方向，包含反向竖屏，用于照片保存/处理
-    var captureRotationDegrees by mutableStateOf(0f)
+    var captureRotationDegrees by mutableFloatStateOf(0f)
         private set
 
     // 更新方向，只在横竖屏切换时才更新状态

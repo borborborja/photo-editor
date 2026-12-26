@@ -36,6 +36,8 @@ object CameraRawCalibrationMatrix {
     )
     private val xyzToBaseRgb = invert3x3(baseRgbToXyz) ?: identityRowMajor()
 
+    fun isIdentity(matrix: FloatArray): Boolean = matrix.contentEquals(IDENTITY_COLUMN_MAJOR)
+
     fun build(params: ColorRecipeParams?): FloatArray {
         if (params == null) return IDENTITY_COLUMN_MAJOR.copyOf()
         return build(

@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Environment
 import com.hinnka.mycamera.gallery.db.GalleryMediaStore
 import com.hinnka.mycamera.utils.PLog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -35,7 +36,7 @@ internal object PrivatePhotoDirectoryRecovery {
     suspend fun recover(context: Context): GalleryManager.PhotoDirectoryRecoveryResult {
         return withContext(Dispatchers.IO) {
             val appContext = context.applicationContext
-            val existingIds = GalleryMediaStore.getPhotoIds(appContext).toMutableSet()
+            val existingIds = GalleryMediaStore.getPhotoIds(appContext).toHashSet()
             val photoDirs = getPhotosBaseDir(appContext)
                 .listFiles()
                 ?.filter { it.isDirectory && it.name.isNotBlank() }
@@ -54,18 +55,19 @@ internal object PrivatePhotoDirectoryRecovery {
                     return@forEach
                 }
 
-                val metadata = buildRecoveredPrivatePhotoMetadata(appContext, photoDir)
-                if (metadata == null) {
-                    skippedUnsupportedCount++
-                    return@forEach
-                }
-
-                val saved = GalleryManager.saveMetadata(appContext, photoId, metadata)
-                if (saved) {
-                    existingIds += photoId
-                    restoredCount++
-                } else {
+                try {
+                    val metadata = buildRecoveredPrivatePhotoMetadata(appContext, photoDir)
+                    when {
+                        metadata == null -> skippedUnsupportedCount++
+                        GalleryManager.restoreMissingPhotoMetadata(appContext, photoId, metadata) -> restoredCount++
+                        photoDir.isDirectory -> skippedExistingCount++
+                        else -> skippedUnsupportedCount++
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
                     failedCount++
+                    PLog.e(TAG, "Could not recover $photoId", e)
                 }
             }
 

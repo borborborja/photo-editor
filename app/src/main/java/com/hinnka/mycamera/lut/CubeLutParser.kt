@@ -34,10 +34,11 @@ object CubeLutParser {
 
         // 临时存储 RGB 数据（只在找到 size 之前使用）
         val tempDataList = mutableListOf<FloatArray>()
+        val sample = FloatArray(3)
 
         inputStream.bufferedReader().use { reader ->
             BoundedTextLineReader.forEachLine(reader) { line ->
-                val trimmedLine = line.trim()
+                val trimmedLine = line.removePrefix("\uFEFF").trim()
 
                 // 跳过空行和注释
                 if (trimmedLine.isEmpty() || trimmedLine.startsWith("#")) {
@@ -53,7 +54,7 @@ object CubeLutParser {
                     // 解析 LUT 尺寸
                     trimmedLine.startsWith(KEYWORD_LUT_3D_SIZE) -> {
                         require(size == 0) { "Duplicate LUT_3D_SIZE" }
-                        size = trimmedLine.substringAfter(KEYWORD_LUT_3D_SIZE).trim().toIntOrNull()
+                        size = trimmedLine.substringAfter(KEYWORD_LUT_3D_SIZE).substringBefore('#').trim().toIntOrNull()
                             ?: throw IllegalArgumentException("Invalid LUT_3D_SIZE")
                         require(size in 2..MAX_CUBE_SIZE) { "Unsupported LUT_3D_SIZE: $size" }
                         val expectedDataSize = expectedDataSize(size)
@@ -90,7 +91,7 @@ object CubeLutParser {
 
                     // 解析 RGB 数据行
                     else -> {
-                        val values = parseFloatTriple(trimmedLine)
+                        val values = parseFloatTriple(trimmedLine, sample)
                         if (values != null) {
                             val target = data
                             if (target != null) {
@@ -104,7 +105,7 @@ object CubeLutParser {
                                 require(tempDataList.size < MAX_CUBE_PENDING_SAMPLES) {
                                     "Too many LUT samples before LUT_3D_SIZE"
                                 }
-                                tempDataList.add(values)
+                                tempDataList.add(values.copyOf())
                             }
                         }
                     }
@@ -145,19 +146,23 @@ object CubeLutParser {
     /**
      * 解析包含三个浮点数的行
      */
-    private fun parseFloatTriple(line: String): FloatArray? {
-        val parts = line.trim().split(Regex("\\s+"))
-        if (parts.size < 3) return null
-
-        return try {
-            floatArrayOf(
-                parts[0].toFloat(),
-                parts[1].toFloat(),
-                parts[2].toFloat()
-            ).takeIf { values -> values.all(Float::isFinite) }
-        } catch (e: NumberFormatException) {
-            null
+    private fun parseFloatTriple(line: String, result: FloatArray = FloatArray(3)): FloatArray? {
+        // A 64³ LUT has 262,144 rows. Avoid building a regex and a list for each sample.
+        var cursor = 0
+        for (i in result.indices) {
+            while (cursor < line.length && line[cursor].isWhitespace()) cursor++
+            val start = cursor
+            while (cursor < line.length && !line[cursor].isWhitespace() && line[cursor] != '#') cursor++
+            if (cursor == start) return null
+            val component = try {
+                line.substring(start, cursor).toFloat()
+            } catch (_: NumberFormatException) {
+                return null
+            }
+            if (!component.isFinite()) return null
+            result[i] = component
         }
+        return result
     }
 
     private fun expectedDataSize(size: Int): Int {
@@ -170,7 +175,7 @@ object CubeLutParser {
      * 将值标准化到 [0, 1] 范围
      */
     private fun normalizeValue(value: Float, min: Float, max: Float): Float {
-        require(min.isFinite() && max.isFinite() && max > min) {
+        require(min.isFinite() && max.isFinite() && max > min && (max - min).isFinite()) {
             "Invalid LUT domain: $min..$max"
         }
         return if (min == 0f && max == 1f) {

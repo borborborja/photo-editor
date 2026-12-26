@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="delete_multiple_confirm">
+        <item quantity="other">항목 %1$d개를 삭제하시겠습니까?</item>
+    </plurals>
+    <plurals name="delete_exported_items_count">
+        <item quantity="other">내보낸 파일 %1$d개도 삭제</item>
+    </plurals>
+    <plurals name="delete_exported_photos_count">
+        <item quantity="other">내보낸 사진 %1$d장도 삭제</item>
+    </plurals>
+    <plurals name="delete_exported_videos_count">
+        <item quantity="other">내보낸 동영상 %1$d개도 삭제</item>
+    </plurals>
+    <plurals name="items_selected">
+        <item quantity="other">%1$d개 선택됨</item>
+    </plurals>
+    <plurals name="raw_dcp_import_partial">
+        <item quantity="other">DCP 프로필 %1$d개 가져옴, %2$d개 실패</item>
+    </plurals>
+    <plurals name="lens_override_count">
+        <item quantity="other">기본값 및 렌즈별 설정 %1$d개</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_success_count">
+        <item quantity="other">노이즈 모델 %1$d개를 가져왔습니다</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_partial">
+        <item quantity="other">노이즈 모델 %1$d개 가져옴, %2$d개 실패</item>
+    </plurals>
+    <plurals name="apply_lut_success_multiple">
+        <item quantity="other">사진 %1$d장에 %2$s 적용됨</item>
+    </plurals>
+    <plurals name="apply_lut_multi_summary">
+        <item quantity="other">사진 %1$d장</item>
+    </plurals>
+    <plurals name="import_success">
+        <item quantity="other">항목 %1$d개를 가져왔습니다</item>
+    </plurals>
+    <plurals name="import_failed">
+        <item quantity="other">항목 %1$d개를 가져오지 못했습니다</item>
+    </plurals>
+    <plurals name="paste_settings_complete">
+        <item quantity="other">사진 %2$d장 중 %1$d장에 설정을 붙여넣었습니다</item>
+    </plurals>
+    <plurals name="lut_creator_local_pairs_count">
+        <item quantity="other">이미지 %1$d쌍을 추가했습니다</item>
+    </plurals>
+    <plurals name="preset_import_success">
+        <item quantity="other">프리셋 %1$d개를 가져왔습니다</item>
+    </plurals>
+    <plurals name="preset_import_failed">
+        <item quantity="other">프리셋 %1$d개를 가져오지 못했습니다</item>
+    </plurals>
+    <plurals name="preset_import_partial">
+        <item quantity="other">프리셋 %1$d개 가져옴, %2$d개 실패</item>
+    </plurals>
+</resources>

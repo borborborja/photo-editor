@@ -167,6 +167,7 @@ fun BeginnerCameraScreen(
 
         PixelCameraTopBar(
             captureMode = state.captureMode,
+            recording = state.videoRecordingState,
             flashMode = state.flashMode,
             videoTorchEnabled = state.videoConfig.torchEnabled,
             isPro = false,

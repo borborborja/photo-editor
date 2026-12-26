@@ -8,6 +8,7 @@ import android.hardware.camera2.CameraManager
 import android.util.Log
 import android.util.Size
 import com.hinnka.mycamera.utils.PLog
+import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -189,7 +190,7 @@ object CameraUtils {
         return when {
             exposureTimeNanos >= 1_000_000_000L -> {
                 val seconds = exposureTimeNanos / 1_000_000_000.0
-                String.format("%.1f\"", seconds)
+                String.format(Locale.getDefault(), "%.1f\"", seconds)
             }
             else -> {
                 val fraction = (1_000_000_000.0 / exposureTimeNanos).toInt()
@@ -204,8 +205,8 @@ object CameraUtils {
     fun formatExposureCompensation(value: Int, step: Float): String {
         val ev = value * step
         return when {
-            ev > 0 -> "+${String.format("%.1f", ev)}"
-            ev < 0 -> String.format("%.1f", ev)
+            ev > 0 -> "+${String.format(Locale.getDefault(), "%.1f", ev)}"
+            ev < 0 -> String.format(Locale.getDefault(), "%.1f", ev)
             else -> "0"
         }
     }

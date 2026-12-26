@@ -32,7 +32,7 @@ class PhotonLookProvider : ContentProvider() {
     private suspend fun buildLookSnapshot(context: android.content.Context): Bundle {
         val repository = ContentRepository.getInstance(context)
         if (repository.getAvailableLuts().isEmpty()) {
-            repository.initialize()
+            repository.refreshCustomContent()
         }
 
         val preferences = repository.userPreferencesRepository.userPreferences.first()

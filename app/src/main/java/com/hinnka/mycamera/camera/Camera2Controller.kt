@@ -330,24 +330,18 @@ class Camera2Controller(private val context: Context) {
     val videoRecorder = VideoRecorder(context)
     var onVideoSaved: ((Uri?) -> Unit)? = null
 
-    private var videoRecordingStartElapsedMs: Long = 0L
-    private var videoRecordingPausedMs: Long = 0L
-    private var videoRecordingPauseStartElapsedMs: Long = 0L
     private val videoRecordingTicker = object : Runnable {
         override fun run() {
-            val recordingState = _state.value.videoRecordingState
-            if (!recordingState.isRecording) return
-            if (recordingState.isPaused) {
-                cameraHandler?.postDelayed(this, 250)
-                return
+            if (!_state.value.videoRecordingState.isRecording) return
+            val elapsed = videoRecorder.recordedElapsedMs()
+            _state.update { current ->
+                val recording = current.videoRecordingState
+                if (!recording.isRecording || recording.isPaused || recording.elapsedMs / 1000L == elapsed / 1000L) {
+                    current
+                } else {
+                    current.copy(videoRecordingState = recording.copy(elapsedMs = elapsed))
+                }
             }
-            val elapsed =
-                (SystemClock.elapsedRealtime() - videoRecordingStartElapsedMs - videoRecordingPausedMs).coerceAtLeast(
-                    0L
-                )
-            _state.value = _state.value.copy(
-                videoRecordingState = recordingState.copy(elapsedMs = elapsed)
-            )
             cameraHandler?.postDelayed(this, 250)
         }
     }
@@ -1793,7 +1787,6 @@ class Camera2Controller(private val context: Context) {
 
     private fun startVideoRecordingTicker() {
         stopVideoRecordingTicker()
-        videoRecordingStartElapsedMs = SystemClock.elapsedRealtime()
         cameraHandler?.post(videoRecordingTicker)
     }
 
@@ -5846,13 +5839,10 @@ class Camera2Controller(private val context: Context) {
         createPreviewSession()
     }
 
-    fun setCaptureMode(mode: CaptureMode) {
-        if (_state.value.captureMode == mode ||
-            _state.value.videoRecordingState.isRecording ||
-            _state.value.videoRecordingState.isProcessing
-        ) {
-            return
-        }
+    /** Returns true only when the caller must rebuild the preview for a different mode. */
+    fun setCaptureMode(mode: CaptureMode): Boolean {
+        val current = _state.value
+        if (!current.videoRecordingState.canChangeMode(current.captureMode, mode)) return false
         val nextVideoConfig = if (mode == CaptureMode.VIDEO) {
             _state.value.videoConfig
         } else {
@@ -5886,6 +5876,7 @@ class Camera2Controller(private val context: Context) {
                 livePhotoRecorder.startRecording()
             }
         }
+        return true
     }
 
     fun setVideoResolution(resolution: VideoResolutionPreset) {
@@ -6025,9 +6016,12 @@ class Camera2Controller(private val context: Context) {
         baselineRecipeParams: ColorRecipeParams? = null,
         orientationOffsetDegrees: Int = 0
     ) {
-        if (_state.value.captureMode != CaptureMode.VIDEO ||
-            _state.value.videoRecordingState.isRecording ||
-            _state.value.videoRecordingState.isProcessing
+        val current = _state.value
+        if (current.captureMode != CaptureMode.VIDEO ||
+            current.videoRecordingState.isRecording ||
+            current.videoRecordingState.isProcessing ||
+            !current.isPreviewActive || cameraDevice == null ||
+            captureSession == null || previewSurface?.isValid != true
         ) {
             return
         }
@@ -6074,7 +6068,8 @@ class Camera2Controller(private val context: Context) {
                 onCameraError?.invoke(-1, message, false)
             }
         ) { uri ->
-            PLog.i(TAG, "Video saved: $uri")
+            if (uri != null) PLog.i(TAG, "Video saved: $uri")
+            else PLog.w(TAG, "Recording ended without a saved video")
             val completeRecording = Runnable {
                 _state.value = _state.value.copy(videoRecordingState = VideoRecordingState())
                 if (cameraDevice != null && previewSurface != null) {
@@ -6091,7 +6086,6 @@ class Camera2Controller(private val context: Context) {
         _state.value = _state.value.copy(
             videoRecordingState = VideoRecordingState(isRecording = true, elapsedMs = 0L)
         )
-        videoRecordingPausedMs = 0L
         createPreviewSession(openGeneration = cameraOpenGeneration)
     }
 
@@ -6102,13 +6096,15 @@ class Camera2Controller(private val context: Context) {
 
     fun pauseVideoRecording() {
         if (!_state.value.videoRecordingState.isRecording || _state.value.videoRecordingState.isPaused) return
-        videoRecorder.pauseRecording()
+        if (!videoRecorder.pauseRecording()) return
         if (videoRecorder.usesDedicatedCameraInput) {
             updateDedicatedVideoRepeatingTarget(includeVideoSurface = false)
         }
-        videoRecordingPauseStartElapsedMs = SystemClock.elapsedRealtime()
         _state.value = _state.value.copy(
-            videoRecordingState = _state.value.videoRecordingState.copy(isPaused = true)
+            videoRecordingState = _state.value.videoRecordingState.copy(
+                isPaused = true,
+                elapsedMs = videoRecorder.recordedElapsedMs()
+            )
         )
     }
 
@@ -6121,7 +6117,6 @@ class Camera2Controller(private val context: Context) {
             return
         }
         videoRecorder.resumeRecording()
-        videoRecordingPausedMs += SystemClock.elapsedRealtime() - videoRecordingPauseStartElapsedMs
         _state.value = _state.value.copy(
             videoRecordingState = _state.value.videoRecordingState.copy(isPaused = false)
         )
@@ -7879,7 +7874,13 @@ class Camera2Controller(private val context: Context) {
 
                 if (!checkMatch(effectiveCharacteristics)) {
                     PLog.d(TAG, "RAW dimensions $width x $height mismatch logical characteristics. Searching physical cameras...")
-                    for ((physicalId, physicalResult) in result.physicalCameraResults) {
+                    val physicalResults: Map<String, CaptureResult> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        result.physicalCameraTotalResults
+                    } else {
+                        @Suppress("DEPRECATION") // Android 11 has no physicalCameraTotalResults.
+                        result.physicalCameraResults
+                    }
+                    for ((physicalId, physicalResult) in physicalResults) {
                         try {
                             val physicalChars = getCameraCharacteristicsCached(physicalId)
                             if (checkMatch(physicalChars)) {

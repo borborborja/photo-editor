@@ -7,8 +7,9 @@ import com.hinnka.mycamera.utils.DeviceUtil
 import com.hinnka.mycamera.utils.OPPO_EXIF_USER_COMMENT
 import com.hinnka.mycamera.utils.PLog
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -23,7 +24,7 @@ object ExifWriter {
     private const val TAG = "ExifWriter"
 
     // EXIF 日期时间格式
-    private val exifDateFormat = SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US)
+    private val exifDateFormat = DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss", Locale.US)
 
     /**
      * 将拍摄信息写入 JPEG 文件的 EXIF
@@ -141,7 +142,7 @@ object ExifWriter {
             exif.setAttribute(ExifInterface.TAG_SOFTWARE, captureInfo.software)
 
             // ========== 日期时间 ==========
-            val dateTime = exifDateFormat.format(Date(captureInfo.captureTime))
+            val dateTime = exifDateFormat.format(Instant.ofEpochMilli(captureInfo.captureTime).atZone(ZoneId.systemDefault()))
             exif.setAttribute(ExifInterface.TAG_DATETIME, dateTime)
             exif.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, dateTime)
             exif.setAttribute(ExifInterface.TAG_DATETIME_DIGITIZED, dateTime)
@@ -162,32 +163,21 @@ object ExifWriter {
             }
 
             // ========== 曝光参数 ==========
-            captureInfo.exposureTime?.let { exposureNs ->
-                // 曝光时间格式：分子/分母（秒）
-                val exposureSec = exposureNs / 1_000_000_000.0
-                if (exposureSec >= 1.0) {
-                    // 1秒或更长
-                    exif.setAttribute(ExifInterface.TAG_EXPOSURE_TIME, exposureSec.toString())
-                } else {
-                    // 小于1秒，使用分数格式
-                    val denominator = (1.0 / exposureSec).toLong()
-                    exif.setAttribute(ExifInterface.TAG_EXPOSURE_TIME, "1/$denominator")
-                }
+            captureInfo.exposureTime?.takeIf { it > 0 }?.let { exposureNs ->
+                exif.setAttribute(ExifInterface.TAG_EXPOSURE_TIME, exposureRational(exposureNs))
             }
 
-            captureInfo.iso?.let { iso ->
-                exif.setAttribute(ExifInterface.TAG_ISO_SPEED_RATINGS, iso.toString())
-                // 也设置 ISO_SPEED 用于兼容性
+            captureInfo.iso?.takeIf { it > 0 }?.let { iso ->
                 exif.setAttribute(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, iso.toString())
             }
 
-            captureInfo.aperture?.let { fNumber ->
+            captureInfo.aperture?.takeIf { it.isFinite() && it > 0f }?.let { fNumber ->
                 // 光圈值格式：分子/分母
                 exif.setAttribute(ExifInterface.TAG_F_NUMBER, formatRational(fNumber))
-                exif.setAttribute(ExifInterface.TAG_APERTURE_VALUE, formatApexAperture(fNumber))
+                if (fNumber >= 1f) exif.setAttribute(ExifInterface.TAG_APERTURE_VALUE, formatApexAperture(fNumber))
             }
 
-            captureInfo.focalLength?.let { fl ->
+            captureInfo.focalLength?.takeIf { it.isFinite() && it > 0f }?.let { fl ->
                 // 焦距格式：分子/分母 (mm)
                 exif.setAttribute(ExifInterface.TAG_FOCAL_LENGTH, formatRational(fl))
             }
@@ -234,18 +224,25 @@ object ExifWriter {
         }
     }
 
-    /**
-     * 格式化为 EXIF 有理数格式（分子/分母）
-     */
-    private fun formatRational(value: Float): String {
-        // 将浮点数转换为分数
-        // 例如：1.8 -> 18/10, 2.0 -> 2/1
-        val multiplier = 10
-        val numerator = (value * multiplier).toInt()
+    /** Reduce the exact shutter fraction, with sub-microsecond precision for ordinary exposures. */
+    private fun exposureRational(exposureNs: Long): String {
+        var numerator = exposureNs
+        var denominator = 1_000_000_000
+        // Both components must fit the EXIF unsigned rational representation.
+        while (numerator > Int.MAX_VALUE && denominator > 1) {
+            numerator = numerator / 10 + if (numerator % 10 >= 5) 1 else 0
+            denominator /= 10
+        }
+        val value = numerator.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val divisor = gcd(value, denominator)
+        return "${value / divisor}/${denominator / divisor}"
+    }
 
-        // 简化分数
-        val gcd = gcd(numerator, multiplier)
-        return "${numerator / gcd}/${multiplier / gcd}"
+    private fun formatRational(value: Float): String {
+        val denominator = 10_000
+        val numerator = (value * denominator).roundToInt()
+        val divisor = gcd(numerator, denominator)
+        return "${numerator / divisor}/${denominator / divisor}"
     }
 
     /**

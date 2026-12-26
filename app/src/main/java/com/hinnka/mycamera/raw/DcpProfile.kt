@@ -16,8 +16,7 @@ data class DcpInfo(
     val isBuiltIn: Boolean = false
 ) {
     fun getName(locale: Locale = Locale.getDefault()): String {
-        val language = if (locale.language == "zh") "zh" else "en"
-        return nameMap[language] ?: nameMap["en"] ?: id
+        return nameMap[locale.toLanguageTag()] ?: nameMap[locale.language] ?: nameMap["en"] ?: id
     }
 }
 

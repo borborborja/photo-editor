@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.exifinterface.media.ExifInterface
 import com.hinnka.mycamera.camera.AspectRatio
+import com.hinnka.mycamera.camera.CaptureValues
 import com.hinnka.mycamera.camera.RawBlackBorderCrop
 import com.hinnka.mycamera.lut.BaselineColorCorrectionTarget
 import com.hinnka.mycamera.model.ColorRecipeParams
@@ -167,11 +168,11 @@ data class MediaMetadata(
             captureTime = dateTaken ?: System.currentTimeMillis(),
             imageWidth = width,
             imageHeight = height,
-            aperture = aperture?.substringAfter("/")?.toFloatOrNull(),
-            focalLength = focalLength?.substringBefore("mm")?.toFloatOrNull(),
+            aperture = CaptureValues.apertureNumber(aperture),
+            focalLength = CaptureValues.focalLengthNumber(focalLength),
             focalLength35mm = focalLength35mm?.substringBefore("mm")?.toIntOrNull(),
             exposureBias = exposureBias,
-            exposureTime = parseExposureTime(shutterSpeed),
+            exposureTime = CaptureValues.parseShutter(shutterSpeed),
             software = software ?: "PhotonCamera",
             latitude = latitude,
             longitude = longitude,
@@ -179,29 +180,11 @@ data class MediaMetadata(
         )
     }
 
-    private fun parseExposureTime(s: String?): Long? {
-        if (s == null) return null
-        return try {
-            if (s.contains("/")) {
-                val clean = s.substringBefore("s").substringBefore("\"")
-                val parts = clean.split("/")
-                val numerator = parts[0].toDouble()
-                val denominator = parts[1].toDouble()
-                (numerator / denominator * 1_000_000_000).toLong()
-            } else {
-                val clean = s.substringBefore("s").substringBefore("\"")
-                (clean.toDouble() * 1_000_000_000).toLong()
-            }
-        } catch (e: Exception) {
-            null
-        }
-    }
-
     val lv: Float
         get() {
-            val aperture = aperture?.substringAfter("/")?.toFloatOrNull() ?: return 0f
-            val shutterSpeed = parseExposureTime(shutterSpeed)?.let { it * 1f / 1_000_000_000L } ?: return 0f
-            val iso = iso ?: return 0f
+            val aperture = CaptureValues.apertureNumber(aperture) ?: return 0f
+            val shutterSpeed = CaptureValues.parseShutter(shutterSpeed)?.let { it * 1f / 1_000_000_000L } ?: return 0f
+            val iso = iso?.takeIf { it > 0 } ?: return 0f
             val ev = log2((aperture * aperture) / shutterSpeed)
             return ev - log2(iso / 100f)
         }
@@ -232,8 +215,8 @@ data class MediaMetadata(
         val resolvedHeight = if (shouldSwap) rawWidth else rawHeight
         return copy(
             iso = mergeIso(raw.iso),
-            shutterSpeed = formatShutterSpeed(raw.shutterSpeed).takeIf { it.isNotEmpty() } ?: shutterSpeed,
-            aperture = formatAperture(raw.aperture).takeIf { it.isNotEmpty() } ?: aperture,
+            shutterSpeed = CaptureValues.shutter(raw.shutterSpeed) ?: shutterSpeed,
+            aperture = CaptureValues.aperture(raw.aperture) ?: aperture,
             exposureBias = raw.exposureBias,
             width = resolvedWidth.takeIf { it > 0 } ?: width,
             height = resolvedHeight.takeIf { it > 0 } ?: height,
@@ -248,21 +231,6 @@ data class MediaMetadata(
             return currentIso
         }
         return rawIso
-    }
-
-    private fun formatShutterSpeed(shutterSpeedNs: Long): String {
-        if (shutterSpeedNs <= 0) return ""
-        val seconds = shutterSpeedNs / 1_000_000_000.0
-        return if (seconds >= 1.0) {
-            "${seconds.toInt()}\""
-        } else {
-            "1/${(1.0 / seconds).toInt()}"
-        }
-    }
-
-    private fun formatAperture(aperture: Float): String {
-        if (aperture <= 0) return ""
-        return "f/${String.format("%.1f", aperture)}"
     }
 
     companion object {
@@ -551,27 +519,14 @@ data class MediaMetadata(
                         ExifInterface.TAG_DATETIME
                     )
 
-                    val iso = exif.getAttributeInt(ExifInterface.TAG_ISO_SPEED_RATINGS, 0).takeIf { it > 0 }
-                        ?: exif.getAttributeInt(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, 0).takeIf { it > 0 }
-
-                    val shutterSpeed = exif.getAttribute(ExifInterface.TAG_EXPOSURE_TIME)?.let {
-                        try {
-                            val time = it.toDouble()
-                            if (time >= 1.0) {
-                                "${time.toInt()}\""
-                            } else {
-                                "1/${(1.0 / time).toInt()}"
-                            }
-                        } catch (e: Exception) {
-                            it
-                        }
-                    }
-
-                    val aperture = exif.getAttributeDouble(ExifInterface.TAG_F_NUMBER, 0.0).takeIf { it > 0 }
-                        ?.let { "f/${String.format("%.1f", it)}" }
-                    val focalLength = exif.getAttributeDouble(ExifInterface.TAG_FOCAL_LENGTH, 0.0)
-                        .takeIf { it > 0.0 }
-                        ?.let { "${it.toInt()}mm" }
+                    val iso = exif.getAttributeInt(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, 0).takeIf { it > 0 }
+                    val exposureBias = exif.getAttributeDouble(ExifInterface.TAG_EXPOSURE_BIAS_VALUE, Double.NaN)
+                        .toFloat().takeIf { it.isFinite() }
+                    val shutterSpeed = CaptureValues.shutter(
+                        CaptureValues.nanos(exif.getAttributeDouble(ExifInterface.TAG_EXPOSURE_TIME, 0.0))
+                    )
+                    val aperture = CaptureValues.aperture(exif.getAttributeDouble(ExifInterface.TAG_F_NUMBER, 0.0).toFloat())
+                    val focalLength = CaptureValues.focalLength(exif.getAttributeDouble(ExifInterface.TAG_FOCAL_LENGTH, 0.0).toFloat())
                     val focalLength35mm = exif.getAttributeInt(ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM, 0)
                         .takeIf { it > 0 }?.let { "${it}mm" }
 
@@ -614,6 +569,7 @@ data class MediaMetadata(
                         dateTaken = dateTaken,
                         iso = iso,
                         shutterSpeed = shutterSpeed,
+                        exposureBias = exposureBias,
                         focalLength = focalLength,
                         focalLength35mm = focalLength35mm,
                         aperture = aperture,

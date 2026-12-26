@@ -4,18 +4,24 @@ Photo Editor és un editor de fotografies Android FOSS basat en el motor de
 [PhotonCamera](https://github.com/bjzhou/PhotonCamera), amb una interfície i un
 flux d’edició inspirats en Snapseed.
 
-## Funcions
+## Comença a editar
 
-- Ajustos de llum i color, detalls, corbes RGB, balanç de blancs i HSL.
-- Crop, gir, perspectiva, expand, selecció local, pinzell i healing.
-- Lens Blur, Vignette, Grain, Bloom, HDR Scape, Drama, Vintage, Retrolux,
-  Grunge, Noir, Black & White i Head Pose.
-- Text amb controls de mida i opacitat.
-- LUTs locals `.cube` i `.plut`, presets inclosos i importació de LUTs propis.
-- Edició no destructiva amb una pila tipada d’operacions, màscares, undo/redo,
-  comparació abans/després, exportació JPEG/PNG i compartir local.
-- Desenvolupament RAW local via LibRaw; consulta [RAW_COMPATIBILITY.md](RAW_COMPATIBILITY.md)
-  per les famílies de formats i els límits.
+Obre una foto, prova la imatge de mostra o recupera un projecte de la biblioteca.
+Pots cercar una eina pel nom, desar-la com a preferida i ajustar els paràmetres amb
+els controls lliscants. Les eines es mostren al costat de la foto en horitzontal.
+
+- Ajustos de llum, corbes RGB, balanç de blancs, HSL i gradació de color.
+- Retall, gir, perspectiva, ampliació del llenç, punts de control, pinzell i retoc.
+- Desenfocament, vinyeta, gra, brillantor, blanc i negre, doble exposició, marcs i text.
+- Previsualitzacions dels estils, ajustos reutilitzables i LUT locals `.cube` i `.plut`.
+- Capes editables amb màscares, historial i comparació amb la foto original.
+- Desenvolupament RAW i visor de panoràmiques de 360°. Consulta els
+  [formats i límits del revelatge RAW](RAW_COMPATIBILITY.md).
+
+El projecte conserva una còpia de l’original. Pots exportar un JPEG o un PNG,
+compartir la imatge o crear un ZIP editable amb l’original, les capes i les màscares.
+L’aplicació llegeix els projectes de les versions 2 a 6 i els desa en el format 6.
+Conserva una còpia del ZIP antic si l’has d’obrir amb una versió anterior.
 
 Totes les operacions de l’editor es processen al dispositiu. El flavor `default`
 és la distribució FOSS per a F-Droid i no inclou Google Play Services, Play
@@ -23,29 +29,27 @@ Billing, Firebase, Bugly ni Crashlytics. Declara permisos d’Internet i
 d’instal·lació de paquets per al comprovador manual d’actualitzacions de GitHub.
 L’edició de fotografies funciona sense connexió.
 
-## Compilar
+## Compilar i verificar
+
+Cal Android 11 o posterior i un dispositiu ARM64. Per compilar les variants locals
+i comprovar els paquets, executa les ordres següents des de l’arrel del repositori.
 
 ```sh
-./gradlew assembleDefaultRelease
-./gradlew :app:assembleDefaultPreview
+./gradlew :app:assembleDefaultRelease :app:assembleDefaultPreview
+bash scripts/verify_android_artifacts.sh
 ```
 
-L’APK unsigned queda a:
+La variant `release` genera l’APK sense signar per a F-Droid. La variant `preview`
+local fa servir una clau de proves si no se n’ha configurat cap altra. Per instal·lar
+una còpia al costat de l’aplicació habitual, compila `:app:assembleDefaultDebug`.
 
-```text
-app/build/outputs/apk/default/release/app-default-release-unsigned.apk
-app/build/outputs/apk/default/preview/app-default-preview.apk
-```
+El [flux de GitHub Actions](.github/workflows/android-build.yml) executa les proves
+de la JVM, compila les proves de dispositiu, executa Android Lint i comprova els APK.
+La publicació d’una etiqueta `v*` requereix la clau de signatura persistent.
 
-El workflow de [GitHub Actions](.github/workflows/android-build.yml) executa
-els tests de l’editor i els parsers LUT, compila l’APK FOSS i publica un
-GitHub Release automàtic per cada tag `v*`. L’APK `preview` es pot instal·lar
-directament per provar l’app; l’APK `unsigned` és el paquet que ha de signar
-F-Droid.
-
-Consulta [FOSS_BUILD.md](FOSS_BUILD.md) per als detalls de la compilació,
-l’auditoria de permisos i les notes de reproductibilitat.
-Consulta [QUALITY.md](QUALITY.md) per la política de previsualització i els controls de qualitat.
+- [Guia de compilació i rutes dels APK](FOSS_BUILD.md)
+- [Controls de qualitat i proves en emuladors](QUALITY.md)
+- [Informe de verificació de desembre de 2026](docs/auditoria-2026-12-26.md)
 
 ## Llicència
 

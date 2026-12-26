@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="delete_multiple_confirm">
+        <item quantity="other">Hapus %1$d item?</item>
+    </plurals>
+    <plurals name="delete_exported_items_count">
+        <item quantity="other">Hapus juga %1$d file hasil ekspor</item>
+    </plurals>
+    <plurals name="delete_exported_photos_count">
+        <item quantity="other">Hapus juga %1$d foto hasil ekspor</item>
+    </plurals>
+    <plurals name="delete_exported_videos_count">
+        <item quantity="other">Hapus juga %1$d video hasil ekspor</item>
+    </plurals>
+    <plurals name="items_selected">
+        <item quantity="other">%1$d dipilih</item>
+    </plurals>
+    <plurals name="raw_dcp_import_partial">
+        <item quantity="other">%1$d profil DCP diimpor, %2$d gagal</item>
+    </plurals>
+    <plurals name="lens_override_count">
+        <item quantity="other">Default dan %1$d pengecualian lensa</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_success_count">
+        <item quantity="other">%1$d model derau diimpor</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_partial">
+        <item quantity="other">%1$d model derau diimpor, %2$d gagal</item>
+    </plurals>
+    <plurals name="apply_lut_success_multiple">
+        <item quantity="other">%2$s diterapkan ke %1$d foto</item>
+    </plurals>
+    <plurals name="apply_lut_multi_summary">
+        <item quantity="other">%1$d foto</item>
+    </plurals>
+    <plurals name="import_success">
+        <item quantity="other">%1$d item diimpor</item>
+    </plurals>
+    <plurals name="import_failed">
+        <item quantity="other">Gagal mengimpor %1$d item</item>
+    </plurals>
+    <plurals name="paste_settings_complete">
+        <item quantity="other">Setelan ditempel ke %1$d dari %2$d foto</item>
+    </plurals>
+    <plurals name="lut_creator_local_pairs_count">
+        <item quantity="other">%1$d pasang gambar ditambahkan</item>
+    </plurals>
+    <plurals name="preset_import_success">
+        <item quantity="other">%1$d preset diimpor</item>
+    </plurals>
+    <plurals name="preset_import_failed">
+        <item quantity="other">Gagal mengimpor %1$d preset</item>
+    </plurals>
+    <plurals name="preset_import_partial">
+        <item quantity="other">%1$d preset diimpor, %2$d gagal</item>
+    </plurals>
+</resources>

@@ -2,6 +2,14 @@
     "id": "time",
     "name": {
         "en": "Time",
+        "es": "Hora",
+        "de": "Uhrzeit",
+        "fr": "Heure",
+        "id": "Waktu",
+        "ja": "時刻",
+        "ko": "시간",
+        "pt": "Hora",
+        "th": "เวลา",
         "zh": "胶片时间"
     },
     "version": 1,

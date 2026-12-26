@@ -164,6 +164,9 @@ data class VideoRecordingState(
     val isProcessing: Boolean = false,
     val elapsedMs: Long = 0L
 ) {
+    fun canChangeMode(current: CaptureMode, requested: CaptureMode): Boolean =
+        current != requested && !isRecording && !isProcessing
+
     fun shouldAttachCameraInput(): Boolean {
         return isRecording && !isPaused && !isProcessing
     }

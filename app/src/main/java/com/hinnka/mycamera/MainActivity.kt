@@ -7,9 +7,12 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -21,6 +24,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +46,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -61,6 +68,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -191,19 +200,21 @@ class MainActivity : ComponentActivity() {
     private val cameraViewModel: CameraViewModel by viewModels()
     private val galleryViewModel: GalleryViewModel by viewModels()
 
-    private val permissions =
-        arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
-
-    private var hasPermissions by mutableStateOf(false)
+    private var hasCameraPermission by mutableStateOf(false)
+    private var needsPermissionSettings by mutableStateOf(false)
     private var pendingRoute by mutableStateOf<String?>(null)
     private var pendingLutImportUris by mutableStateOf<List<Uri>>(emptyList())
     private var externalGalleryReviewReturnToCaller by mutableStateOf(false)
 
     private val permissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        hasPermissions = result.values.all { it }
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasCameraPermission = granted
+        needsPermissionSettings = !granted && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
     }
+
+    private fun canUseCamera() =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
     private fun applyPreferredWindowColorMode(useHdrScreenMode: Boolean, useP3ColorSpace: Boolean) {
         val configuration = resources.configuration
@@ -273,12 +284,11 @@ class MainActivity : ComponentActivity() {
         PLog.d("MainActivity", "hdrSdrRatio=${GalleryManager.hdrSdrRatio}")
 
         // 检查权限
-        hasPermissions = permissions.all {
-            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
-        }
-        StartupTrace.mark("MainActivity.permissions checked", "hasPermissions=$hasPermissions")
+        hasCameraPermission = canUseCamera()
+        StartupTrace.mark("MainActivity.permissions checked", "hasCameraPermission=$hasCameraPermission")
 
-        handleIntent(intent)
+        // The restored navigation stack already owns any imports from the previous Activity.
+        if (savedInstanceState == null) handleIntent(intent)
         StartupTrace.mark("MainActivity.intent handled", "pendingRoute=$pendingRoute")
 
         lifecycleScope.launch {
@@ -336,27 +346,30 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
-                        if (hasPermissions) {
-                            NavigationHost(
-                                cameraViewModel = cameraViewModel,
-                                galleryViewModel = galleryViewModel,
-                                pendingRoute = pendingRoute,
-                                onRouteHandled = { pendingRoute = null },
-                                pendingLutImportUris = pendingLutImportUris,
-                                onLutImportHandled = { pendingLutImportUris = emptyList() },
-                                externalGalleryReviewReturnToCaller = externalGalleryReviewReturnToCaller,
-                                onExternalGalleryReviewBack = {
-                                    externalGalleryReviewReturnToCaller = false
-                                    finish()
+                        NavigationHost(
+                            cameraViewModel = cameraViewModel,
+                            galleryViewModel = galleryViewModel,
+                            hasCameraPermission = hasCameraPermission,
+                            openPermissionSettings = needsPermissionSettings,
+                            onRequestCamera = {
+                                if (needsPermissionSettings) {
+                                    startActivity(
+                                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+                                    )
+                                } else {
+                                    permissionLauncher.launch(Manifest.permission.CAMERA)
                                 }
-                            )
-                        } else {
-                            PermissionScreen(
-                                onRequestPermission = {
-                                    permissionLauncher.launch(permissions)
-                                }
-                            )
-                        }
+                            },
+                            pendingRoute = pendingRoute,
+                            onRouteHandled = { pendingRoute = null },
+                            pendingLutImportUris = pendingLutImportUris,
+                            onLutImportHandled = { pendingLutImportUris = emptyList() },
+                            externalGalleryReviewReturnToCaller = externalGalleryReviewReturnToCaller,
+                            onExternalGalleryReviewBack = {
+                                externalGalleryReviewReturnToCaller = false
+                                finish()
+                            }
+                        )
 
                         AppUpdateInstallPrompt()
                     }
@@ -373,6 +386,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        hasCameraPermission = canUseCamera()
+        if (hasCameraPermission) needsPermissionSettings = false
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
@@ -387,6 +402,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleIntent(intent)
     }
 
@@ -398,25 +414,15 @@ class MainActivity : ComponentActivity() {
             pendingLutImportUris = lutImportUris
             pendingRoute = Routes.filterManagement()
         } else if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("image/") == true) {
-            val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-            }
+            val uri = getStreamUri(intent)
             if (uri != null) {
                 galleryViewModel.importSharedImage(uri) { photoId ->
                     pendingRoute = Routes.photoDetail(photoId = photoId)
                 }
             }
         } else if (intent.action == Intent.ACTION_SEND_MULTIPLE && intent.type?.startsWith("image/") == true) {
-            val uris = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
-            }
-            if (!uris.isNullOrEmpty()) {
+            val uris = getStreamUris(intent)
+            if (uris.isNotEmpty()) {
                 galleryViewModel.importSharedImages(uris)
                 pendingRoute = Routes.GALLERY
             }
@@ -459,6 +465,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun getExternalLutImportUris(intent: Intent): List<Uri> {
+        // A PNG shared as a photograph must never redirect a batch into filter management.
+        if (intent.type?.startsWith("image/") == true || isExternalGalleryLaunchIntent(intent)) return emptyList()
         return when (intent.action) {
             Intent.ACTION_VIEW -> {
                 listOfNotNull(intent.data)
@@ -519,21 +527,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun getStreamUri(intent: Intent): Uri? {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-        }
+        val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        return uri?.takeIf { it.scheme == "content" }
     }
 
     private fun getStreamUris(intent: Intent): List<Uri> {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)?.filterNotNull().orEmpty()
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+        val extras = IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+        val items = if (!extras.isNullOrEmpty()) extras.filterIsInstance<Uri>() else {
+            val clip = intent.clipData ?: return emptyList()
+            (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
         }
+        return items.filter { it.scheme == "content" }.distinct()
     }
 
     private fun hideSystemUI() {
@@ -619,9 +624,12 @@ private fun AppUpdateInstallPrompt() {
 }
 
 @Composable
-fun NavigationHost(
+private fun NavigationHost(
     cameraViewModel: CameraViewModel,
     galleryViewModel: GalleryViewModel,
+    hasCameraPermission: Boolean,
+    openPermissionSettings: Boolean,
+    onRequestCamera: () -> Unit,
     pendingRoute: String? = null,
     onRouteHandled: () -> Unit = {},
     pendingLutImportUris: List<Uri> = emptyList(),
@@ -653,8 +661,13 @@ fun NavigationHost(
     ) {
         onExternalGalleryReviewBack()
     }
-    navController.addOnDestinationChangedListener { _, destination, _ ->
-        BuglyHelper.setUserScene(context, destination.route.hashCode())
+    LaunchedEffect(cameraViewModel) {
+        cameraViewModel.videoSaveFailed.collect {
+            Toast.makeText(context, R.string.editor_video_not_saved, Toast.LENGTH_LONG).show()
+        }
+    }
+    LaunchedEffect(currentRoute) {
+        currentRoute?.let { BuglyHelper.setUserScene(context, it.hashCode()) }
     }
     val containerSize = LocalWindowInfo.current.containerSize
     cameraViewModel.isExpanded =
@@ -678,6 +691,11 @@ fun NavigationHost(
             }
         ) {
             composable(Routes.CAMERA) {
+                // Shared media, gallery review and LUT import do not require access to a camera.
+                if (!hasCameraPermission) {
+                    PermissionScreen(openSettings = openPermissionSettings, onRequestPermission = onRequestCamera)
+                    return@composable
+                }
                 val cameraExperience by cameraViewModel.cameraExperience.collectAsState()
                 val experienceOnboardingComplete by cameraViewModel
                     .isCameraExperienceOnboardingComplete
@@ -686,6 +704,9 @@ fun NavigationHost(
                     .canChangeCameraExperience
                     .collectAsState()
 
+                if (experienceOnboardingComplete && currentRoute == Routes.CAMERA && pendingRoute == null) {
+                    RequestAudioForRecording(cameraViewModel)
+                }
                 when {
                     !experienceOnboardingComplete -> CameraExperienceWizard(
                         onExperienceSelected = cameraViewModel::selectCameraExperience,
@@ -860,9 +881,6 @@ fun NavigationHost(
                 BurstDetailScreen(
                     viewModel = galleryViewModel,
                     photoId = photoId,
-                    onEdit = {
-                        navController.navigate(Routes.PHOTO_EDIT)
-                    },
                     onBack = {
                         navController.popBackStack()
                     }
@@ -1093,8 +1111,38 @@ fun NavigationHost(
     }
 }
 
+/** A still photo never needs microphone access. Both recorders also support silent video. */
 @Composable
-fun PermissionScreen(
+private fun RequestAudioForRecording(camera: CameraViewModel) {
+    val context = LocalContext.current
+    var requested by rememberSaveable { mutableStateOf(false) }
+    fun explainSilentRecording() {
+        Toast.makeText(context, R.string.editor_video_silent, Toast.LENGTH_LONG).show()
+    }
+
+    val requestAudio = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) explainSilentRecording()
+    }
+    LaunchedEffect(camera) {
+        camera.state.map { it.captureMode == CaptureMode.VIDEO || it.useLivePhoto }
+            .distinctUntilChanged()
+            .collect { recordingMode ->
+                if (!recordingMode || ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.RECORD_AUDIO
+                ) == PackageManager.PERMISSION_GRANTED) return@collect
+                if (requested) {
+                    explainSilentRecording()
+                } else {
+                    requested = true
+                    requestAudio.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            }
+    }
+}
+
+@Composable
+private fun PermissionScreen(
+    openSettings: Boolean,
     onRequestPermission: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1106,6 +1154,7 @@ fun PermissionScreen(
         contentAlignment = Alignment.Center
     ) {
         Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
@@ -1119,10 +1168,11 @@ fun PermissionScreen(
             Button(
                 onClick = onRequestPermission,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFFF6B35)
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                 )
             ) {
-                Text(text = stringResource(R.string.grant_permission))
+                Text(text = stringResource(if (openSettings) R.string.settings else R.string.grant_permission))
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.hinnka.mycamera.gallery
 
 import android.net.Uri
+import java.util.Locale
 
 enum class MediaType {
     IMAGE,
@@ -51,7 +52,7 @@ data class MediaData(
         return when {
             size < 1024 -> "$size B"
             size < 1024 * 1024 -> "${size / 1024} KB"
-            else -> String.format("%.1f MB", size / (1024.0 * 1024.0))
+            else -> String.format(Locale.getDefault(), "%.1f MB", size / (1024.0 * 1024.0))
         }
     }
     
@@ -72,9 +73,9 @@ data class MediaData(
         val minutes = (totalSeconds % 3600L) / 60L
         val seconds = totalSeconds % 60L
         return if (hours > 0L) {
-            String.format("%d:%02d:%02d", hours, minutes, seconds)
+            String.format(Locale.getDefault(), "%d:%02d:%02d", hours, minutes, seconds)
         } else {
-            String.format("%02d:%02d", minutes, seconds)
+            String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds)
         }
     }
 }

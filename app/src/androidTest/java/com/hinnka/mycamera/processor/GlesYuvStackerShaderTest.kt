@@ -5,6 +5,7 @@ import android.graphics.ImageFormat
 import android.opengl.GLES30
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.nio.ByteBuffer
@@ -56,6 +57,12 @@ class GlesYuvStackerShaderTest {
         )
         try {
             invokePrivate(stacker, "initEgl")
+            val major = IntArray(1)
+            val minor = IntArray(1)
+            GLES30.glGetIntegerv(GLES30.GL_MAJOR_VERSION, major, 0)
+            GLES30.glGetIntegerv(GLES30.GL_MINOR_VERSION, minor, 0)
+            check(major[0] >= 3) { "No GLES 3 context" }
+            assumeTrue("YUV compute requires OpenGL ES 3.1", major[0] > 3 || minor[0] >= 1)
             invokePrivate(stacker, "ensureGles31")
             invokePrivate(stacker, "initPrograms")
             invokePrivate(stacker, "initHdrPrograms")

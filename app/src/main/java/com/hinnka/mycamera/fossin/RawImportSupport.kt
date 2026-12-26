@@ -85,10 +85,10 @@ internal object FossinRawImportSupport {
             ?.substringAfterLast('.', missingDelimiterValue = "")
             ?.lowercase()
             ?.takeIf { it.matches(Regex("[a-z0-9]{1,8}")) }
-        val family = extension?.let(familiesByExtension::get)
-        val rawMime = mimeType.orEmpty().lowercase().let { mime ->
-            mime.contains("raw") || mime.contains("x-adobe-dng") || mime.contains("x-canon-cr2")
-        }
+        val mime = mimeType.orEmpty().substringBefore(';').trim().lowercase()
+        val mimeExtension = mime.substringAfterLast('/').substringAfterLast('-')
+        val family = extension?.let(familiesByExtension::get) ?: familiesByExtension[mimeExtension]
+        val rawMime = mime.endsWith("-raw") || mime.endsWith("/raw")
         return FossinRawImportHint(
             family = family ?: if (rawMime) FossinRawFamily.Other else FossinRawFamily.Raster,
             extension = extension,

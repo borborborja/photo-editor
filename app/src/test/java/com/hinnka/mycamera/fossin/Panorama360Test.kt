@@ -10,6 +10,25 @@ import java.io.ByteArrayOutputStream
 
 class Panorama360Test {
     @Test
+    fun viewportRetainsDirectionAndZoomWithoutChangingTheExportedHeading() {
+        val projection = Panorama360Metadata(4000, 2000, croppedHeight = 1000, initialHeadingDegrees = 90f)
+        val viewport = PanoramaViewport(projection)
+        viewport.zoomBy(2f)
+        viewport.panBy(0.5f, -0.25f)
+        val saver = PanoramaViewport.saver(projection)
+        val scope = object : androidx.compose.runtime.saveable.SaverScope {
+            override fun canBeSaved(value: Any) = value is FloatArray
+        }
+        val state = with(saver) { requireNotNull(scope.save(viewport)) }
+        val restored = requireNotNull(saver.restore(state))
+        assertEquals(PanoramaViewport.Position(107.5f, 53.75f, 35f), restored.position)
+        assertEquals(90f, restored.projection.initialHeadingDegrees)
+        restored.recenter()
+        assertEquals(PanoramaViewport.Position(90f, 45f, 70f), restored.position)
+        assertEquals(107.5f, viewport.position.yaw)
+    }
+
+    @Test
     fun xmpScanUsesApi30ReadsAndDoesNotConsumeBeyondItsBudget() {
         val input = object : ByteArrayInputStream(ByteArray(600 * 1024) { 'x'.code.toByte() }) {
             override fun readNBytes(len: Int): ByteArray = error("Unavailable on Android 11/12")
@@ -58,6 +77,39 @@ class Panorama360Test {
         assertEquals(4096, panorama.fullHeight)
         assertEquals(23.5f, panorama.initialHeadingDegrees ?: 0f, 0.0001f)
         assertTrue(panorama.isEquirectangular)
+    }
+
+    @Test
+    fun childElementTagsRetainPartialSphereOffsetsWhenResized() {
+        val xmp = """<rdf:Description xmlns:GPano="http://ns.google.com/photos/1.0/panorama/">
+            <GPano:ProjectionType>equirectangular</GPano:ProjectionType>
+            <GPano:FullPanoWidthPixels>8000</GPano:FullPanoWidthPixels>
+            <GPano:FullPanoHeightPixels>4000</GPano:FullPanoHeightPixels>
+            <GPano:CroppedAreaLeftPixels>1500</GPano:CroppedAreaLeftPixels>
+            <GPano:CroppedAreaTopPixels>600</GPano:CroppedAreaTopPixels>
+            <GPano:CroppedAreaImageWidthPixels>4500</GPano:CroppedAreaImageWidthPixels>
+            <GPano:CroppedAreaImageHeightPixels>2850</GPano:CroppedAreaImageHeightPixels>
+        </rdf:Description>"""
+        val metadata = requireNotNull(Panorama360.parseXmp(xmp))
+        assertTrue(metadata.matchesRaster(1440, 912))
+        assertTrue(!metadata.matchesRaster(1440, 720))
+        val small = metadata.forExport(1500, 950)
+        assertEquals(Panorama360Metadata(2667, 1333, 1500, 950, 500, 200), small)
+        assertEquals(small, Panorama360.parseXmp(Panorama360.xmp(small).decodeToString()))
+        assertEquals(Panorama360Metadata(6000, 3000, 6000, 1500, 0, 750), Panorama360.manual(6000, 1500))
+    }
+
+    @Test
+    fun rejectsCorruptSphereDimensionsAndOutOfBoundsOffsets() {
+        for (invalid in listOf(
+            Panorama360Metadata(4000, 0), Panorama360Metadata(1000, 2000),
+            Panorama360Metadata(4000, 2000, croppedWidth = 0),
+            Panorama360Metadata(4000, 2000, croppedLeft = Int.MAX_VALUE),
+            Panorama360Metadata(4000, 2000, croppedTop = -1),
+            Panorama360Metadata(4000, 2000, initialHeadingDegrees = Float.NaN),
+        )) {
+            assertNull(Panorama360.parseXmp(Panorama360.xmp(invalid).decodeToString()))
+        }
     }
 
     @Test

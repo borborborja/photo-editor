@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="delete_multiple_confirm">
+        <item quantity="one">¿Eliminar %1$d elemento?</item>
+        <item quantity="many">¿Eliminar %1$d elementos?</item>
+        <item quantity="other">¿Eliminar %1$d elementos?</item>
+    </plurals>
+    <plurals name="delete_exported_items_count">
+        <item quantity="one">Eliminar también %1$d archivo exportado</item>
+        <item quantity="many">Eliminar también %1$d archivos exportados</item>
+        <item quantity="other">Eliminar también %1$d archivos exportados</item>
+    </plurals>
+    <plurals name="delete_exported_photos_count">
+        <item quantity="one">Eliminar también %1$d foto exportada</item>
+        <item quantity="many">Eliminar también %1$d fotos exportadas</item>
+        <item quantity="other">Eliminar también %1$d fotos exportadas</item>
+    </plurals>
+    <plurals name="delete_exported_videos_count">
+        <item quantity="one">Eliminar también %1$d vídeo exportado</item>
+        <item quantity="many">Eliminar también %1$d vídeos exportados</item>
+        <item quantity="other">Eliminar también %1$d vídeos exportados</item>
+    </plurals>
+    <plurals name="items_selected">
+        <item quantity="one">%1$d seleccionado</item>
+        <item quantity="many">%1$d seleccionados</item>
+        <item quantity="other">%1$d seleccionados</item>
+    </plurals>
+    <plurals name="raw_dcp_import_partial">
+        <item quantity="one">Se ha importado %1$d perfil DCP. Errores · %2$d</item>
+        <item quantity="many">Se han importado %1$d perfiles DCP. Errores · %2$d</item>
+        <item quantity="other">Se han importado %1$d perfiles DCP. Errores · %2$d</item>
+    </plurals>
+    <plurals name="lens_override_count">
+        <item quantity="one">General y %1$d excepción por objetivo</item>
+        <item quantity="many">General y %1$d excepciones por objetivo</item>
+        <item quantity="other">General y %1$d excepciones por objetivo</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_success_count">
+        <item quantity="one">Se ha importado %1$d modelo de ruido</item>
+        <item quantity="many">Se han importado %1$d modelos de ruido</item>
+        <item quantity="other">Se han importado %1$d modelos de ruido</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_partial">
+        <item quantity="one">Se ha importado %1$d modelo de ruido. Errores · %2$d</item>
+        <item quantity="many">Se han importado %1$d modelos de ruido. Errores · %2$d</item>
+        <item quantity="other">Se han importado %1$d modelos de ruido. Errores · %2$d</item>
+    </plurals>
+    <plurals name="apply_lut_success_multiple">
+        <item quantity="one">Se ha aplicado %2$s a %1$d foto</item>
+        <item quantity="many">Se ha aplicado %2$s a %1$d fotos</item>
+        <item quantity="other">Se ha aplicado %2$s a %1$d fotos</item>
+    </plurals>
+    <plurals name="apply_lut_multi_summary">
+        <item quantity="one">%1$d foto</item>
+        <item quantity="many">%1$d fotos</item>
+        <item quantity="other">%1$d fotos</item>
+    </plurals>
+    <plurals name="import_success">
+        <item quantity="one">Se ha importado %1$d elemento</item>
+        <item quantity="many">Se han importado %1$d elementos</item>
+        <item quantity="other">Se han importado %1$d elementos</item>
+    </plurals>
+    <plurals name="import_failed">
+        <item quantity="one">No se ha podido importar %1$d elemento</item>
+        <item quantity="many">No se han podido importar %1$d elementos</item>
+        <item quantity="other">No se han podido importar %1$d elementos</item>
+    </plurals>
+    <plurals name="paste_settings_complete">
+        <item quantity="one">Ajustes pegados en %1$d de %2$d foto</item>
+        <item quantity="many">Ajustes pegados en %1$d de %2$d fotos</item>
+        <item quantity="other">Ajustes pegados en %1$d de %2$d fotos</item>
+    </plurals>
+    <plurals name="lut_creator_local_pairs_count">
+        <item quantity="one">Se ha añadido %1$d pareja de imágenes</item>
+        <item quantity="many">Se han añadido %1$d parejas de imágenes</item>
+        <item quantity="other">Se han añadido %1$d parejas de imágenes</item>
+    </plurals>
+    <plurals name="preset_import_success">
+        <item quantity="one">Se ha importado %1$d preajuste</item>
+        <item quantity="many">Se han importado %1$d preajustes</item>
+        <item quantity="other">Se han importado %1$d preajustes</item>
+    </plurals>
+    <plurals name="preset_import_failed">
+        <item quantity="one">No se ha podido importar %1$d preajuste</item>
+        <item quantity="many">No se han podido importar %1$d preajustes</item>
+        <item quantity="other">No se han podido importar %1$d preajustes</item>
+    </plurals>
+    <plurals name="preset_import_partial">
+        <item quantity="one">Se ha importado %1$d preajuste. Errores · %2$d</item>
+        <item quantity="many">Se han importado %1$d preajustes. Errores · %2$d</item>
+        <item quantity="other">Se han importado %1$d preajustes. Errores · %2$d</item>
+    </plurals>
+</resources>

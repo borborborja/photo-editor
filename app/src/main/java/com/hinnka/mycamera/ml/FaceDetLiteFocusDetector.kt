@@ -7,6 +7,7 @@ import com.hinnka.mycamera.utils.StartupTrace
 import org.tensorflow.lite.Interpreter
 import org.tensorflow.lite.gpu.CompatibilityList
 import org.tensorflow.lite.gpu.GpuDelegate
+import org.tensorflow.lite.gpu.GpuDelegateFactory
 import org.tensorflow.lite.nnapi.NnApiDelegate
 import org.tensorflow.lite.support.common.FileUtil
 import java.nio.ByteBuffer
@@ -194,7 +195,7 @@ class FaceDetLiteFocusDetector(context: Context) {
                     }
                     GpuDelegate(delegateOptions)
                 } else {
-                    val delegateOptions = GpuDelegate.Options()
+                    val delegateOptions = GpuDelegateFactory.Options()
                     delegateCache?.let {
                         delegateOptions.setSerializationParams(
                             it.directory.absolutePath,

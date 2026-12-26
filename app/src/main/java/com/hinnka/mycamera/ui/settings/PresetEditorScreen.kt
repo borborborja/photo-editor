@@ -115,51 +115,51 @@ fun PresetEditorScreen(
     var rawDcpIdsByLens by remember { mutableStateOf(sourcePreset?.rawDcpIdsByLens ?: emptyMap()) }
     var rawHncsProfileId by remember { mutableStateOf(sourcePreset?.rawHncsProfileId) }
     var rawSharpening by remember {
-        mutableStateOf(
+        mutableFloatStateOf(
             sourcePreset?.rawSharpening ?: RawSharpeningDefaults.DEFAULT_STRENGTH
         )
     }
     var rawMaxSharpening by remember {
-        mutableStateOf(
+        mutableFloatStateOf(
             sourcePreset?.rawMaxSharpening ?: RawSharpeningDefaults.DEFAULT_STRENGTH
         )
     }
     var rawNoiseReduction by remember {
-        mutableStateOf(sourcePreset?.rawNoiseReduction ?: RawDenoiseDefaults.RAW_LUMA_STRENGTH)
+        mutableFloatStateOf(sourcePreset?.rawNoiseReduction ?: RawDenoiseDefaults.RAW_LUMA_STRENGTH)
     }
     var rawChromaNoiseReduction by remember {
-        mutableStateOf(
+        mutableFloatStateOf(
             sourcePreset?.rawChromaNoiseReduction ?: RawDenoiseDefaults.RAW_CHROMA_STRENGTH
         )
     }
     var rawMaxNoiseReduction by remember {
-        mutableStateOf(
+        mutableFloatStateOf(
             sourcePreset?.rawMaxNoiseReduction ?: RawDenoiseDefaults.RAW_MAX_LUMA_STRENGTH
         )
     }
     var rawMaxChromaNoiseReduction by remember {
-        mutableStateOf(
+        mutableFloatStateOf(
             sourcePreset?.rawMaxChromaNoiseReduction
                 ?: RawDenoiseDefaults.RAW_MAX_CHROMA_STRENGTH
         )
     }
     var rawExposureCompensation by remember {
-        mutableStateOf(sourcePreset?.rawExposureCompensation ?: 0f)
+        mutableFloatStateOf(sourcePreset?.rawExposureCompensation ?: 0f)
     }
     var rawAutoExposure by remember {
         mutableStateOf(sourcePreset?.rawAutoExposure ?: true)
     }
     var rawHighlightsAdjustment by remember {
-        mutableStateOf(sourcePreset?.rawHighlightsAdjustment ?: 0f)
+        mutableFloatStateOf(sourcePreset?.rawHighlightsAdjustment ?: 0f)
     }
     var rawShadowsAdjustment by remember {
-        mutableStateOf(sourcePreset?.rawShadowsAdjustment ?: 0f)
+        mutableFloatStateOf(sourcePreset?.rawShadowsAdjustment ?: 0f)
     }
     var rawBlackPointCorrection by remember {
-        mutableStateOf(sourcePreset?.rawBlackPointCorrection ?: 0f)
+        mutableFloatStateOf(sourcePreset?.rawBlackPointCorrection ?: 0f)
     }
     var rawWhitePointCorrection by remember {
-        mutableStateOf(sourcePreset?.rawWhitePointCorrection ?: 0f)
+        mutableFloatStateOf(sourcePreset?.rawWhitePointCorrection ?: 0f)
     }
     val rawHncsFilmCurveMode =
         sourcePreset?.rawHncsFilmCurveMode ?: HncsFilmCurveMode.Standard.persistedValue

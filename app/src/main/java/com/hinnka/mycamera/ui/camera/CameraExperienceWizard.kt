@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,6 +50,7 @@ fun CameraExperienceWizard(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -96,8 +99,8 @@ private fun CameraExperienceOption(
 ) {
     Card(
         modifier = Modifier
-            .fillMaxWidth()
-            .widthIn(max = 480.dp),
+            .widthIn(max = 480.dp)
+            .fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = if (emphasized) {
                 MaterialTheme.colorScheme.primaryContainer

@@ -210,6 +210,10 @@ class PhantomWidgetProvider : AppWidgetProvider() {
         }
 
         // Update Phantom Toggle
+        views.setContentDescription(
+            R.id.btn_phantom,
+            context.getString(if (isActive) R.string.close_ghost_mode else R.string.ghost_mode_dialog_title)
+        )
         views.setViewVisibility(R.id.phantom_icon, if (isActive) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.phantom_icon_off, if (isActive) View.GONE else View.VISIBLE)
 
@@ -222,7 +226,11 @@ class PhantomWidgetProvider : AppWidgetProvider() {
 
         // PLog.d(TAG, "updateAppWidget: $appWidgetId $latestPhoto")
 
-        // Update Recent Photos
+        // RemoteViews can be reapplied to an existing widget. Always reset a stale photo and action.
+        views.setImageViewResource(R.id.photo_1, 0)
+        views.setContentDescription(R.id.photo_1, null)
+        views.setOnClickPendingIntent(R.id.photo_1, null)
+        appWidgetManager.updateAppWidget(appWidgetId, views)
         if (latestPhoto != null) {
             providerScope.launch {
                 val bitmap = withContext(Dispatchers.IO) {
@@ -249,6 +257,7 @@ class PhantomWidgetProvider : AppWidgetProvider() {
                 }
                 if (bitmap != null) {
                     views.setImageViewBitmap(R.id.photo_1, bitmap)
+                    views.setContentDescription(R.id.photo_1, context.getString(R.string.editor_latest_photo))
                     // Click on photo opens photo detail
                     val intent = Intent(context, MainActivity::class.java).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -264,11 +273,7 @@ class PhantomWidgetProvider : AppWidgetProvider() {
                     appWidgetManager.partiallyUpdateAppWidget(appWidgetId, views)
                 }
             }
-        } else {
-            views.setImageViewResource(R.id.photo_1, 0)
         }
-
-        appWidgetManager.updateAppWidget(appWidgetId, views)
     }
 
     private fun decodeWidgetBitmap(context: Context, latestPhoto: MediaData): Bitmap? {

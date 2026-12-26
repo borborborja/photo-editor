@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
+import com.hinnka.mycamera.utils.finishWithoutAnimation
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import com.hinnka.mycamera.utils.PLog
@@ -33,11 +34,6 @@ class ScreenCapturePermissionActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             capturePermissionLauncher.launch(projectionManager.createScreenCaptureIntent())
         }
-    }
-
-    private fun finishWithoutAnimation() {
-        finish()
-        overridePendingTransition(0, 0)
     }
 
     companion object {

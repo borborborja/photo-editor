@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
@@ -42,6 +43,7 @@ import com.hinnka.mycamera.raw.RawNoiseProfileManager
 import com.hinnka.mycamera.raw.SpectralFilmSelection
 import com.hinnka.mycamera.raw.SpectralFilmUiInfo
 import com.hinnka.mycamera.raw.SpectralFilmTuning
+import java.util.Locale
 import kotlin.math.roundToInt
 import com.hinnka.mycamera.ui.icons.AppIcons
 
@@ -620,8 +622,8 @@ private fun RawToneMappingControls(
         onAdjustmentEnd()
     }
 
-    fun formatEv(value: Float): String = String.format("%.2f EV", value)
-    fun formatPower(value: Float): String = String.format("%.2f", value)
+    fun formatEv(value: Float): String = String.format(Locale.getDefault(), "%.2f EV", value)
+    fun formatPower(value: Float): String = String.format(Locale.getDefault(), "%.2f", value)
 
     when (rawRenderingEngine) {
         RawRenderingEngine.AdobeCurve,
@@ -1083,7 +1085,7 @@ fun RawDcpSelector(
     val selectedName = unifiedDcpName
     val scopeName = when {
         supportsLensConfiguration && rawDcpIdsByLens.isNotEmpty() -> {
-            stringResource(R.string.raw_dcp_summary_with_overrides, rawDcpIdsByLens.size)
+            pluralStringResource(R.plurals.lens_override_count, rawDcpIdsByLens.size, rawDcpIdsByLens.size)
         }
         supportsLensConfiguration -> stringResource(R.string.raw_dcp_scope_all_lenses)
         else -> null
@@ -1353,8 +1355,9 @@ fun RawNoiseProfileSelector(
     val supportsLensConfiguration = lensOptions.isNotEmpty() && onProfileIdsByLensChange != null
     val unifiedName = rawNoiseProfileDisplayName(selectedProfileId, availableProfiles)
     val scopeName = when {
-        supportsLensConfiguration && profileIdsByLens.isNotEmpty() -> stringResource(
-            R.string.raw_noise_profile_summary_with_overrides,
+        supportsLensConfiguration && profileIdsByLens.isNotEmpty() -> pluralStringResource(
+            R.plurals.lens_override_count,
+            profileIdsByLens.size,
             profileIdsByLens.size,
         )
         supportsLensConfiguration -> stringResource(R.string.raw_dcp_scope_all_lenses)

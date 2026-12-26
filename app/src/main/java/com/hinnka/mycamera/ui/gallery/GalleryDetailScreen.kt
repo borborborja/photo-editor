@@ -44,6 +44,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -471,7 +472,7 @@ fun GalleryDetailScreen(
                         IconButton(onClick = { onViewBurst?.invoke(currentPhoto.id) }, modifier = Modifier.autoRotate()) {
                             Icon(
                                 imageVector = AppIcons.BurstMode,
-                                contentDescription = "查看连拍照片", // 连拍照片
+                                contentDescription = stringResource(R.string.editor_burst),
                                 tint = Color.White
                             )
                         }
@@ -771,9 +772,9 @@ fun GalleryDetailScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = if (currentPhoto?.isVideo == true) {
-                                        stringResource(R.string.delete_exported_videos_count, exportedPhotosCount)
+                                        pluralStringResource(R.plurals.delete_exported_videos_count, exportedPhotosCount, exportedPhotosCount)
                                     } else {
-                                        stringResource(R.string.delete_exported_photos_count, exportedPhotosCount)
+                                        pluralStringResource(R.plurals.delete_exported_photos_count, exportedPhotosCount, exportedPhotosCount)
                                     },
                                     color = Color.White,
                                     fontSize = 14.sp

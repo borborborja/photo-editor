@@ -1564,8 +1564,14 @@ internal object GlesMgcRawSpatialShaders {
             uint encodedValue = uint(round(
                 clamp(value * uOutputExposureScale, 0.0, 1.0) * 65535.0
             ));
-            oRgb16 = uvec4(0u);
-            oRgb16[uChannel] = encodedValue;
+            // ESSL 3.00 requires constant indexing of fragment outputs. Keep the
+            // unselected channels (including alpha) zero for the planar pass.
+            oRgb16 = uvec4(
+                uChannel == 0 ? encodedValue : 0u,
+                uChannel == 1 ? encodedValue : 0u,
+                uChannel == 2 ? encodedValue : 0u,
+                0u
+            );
         }
     """.trimIndent()
 
@@ -1985,11 +1991,11 @@ internal object GlesMgcRawSpatialShaders {
             return exp2(-0.5 * kernelDistance) + 0.00005;
         }
 
-        vec3 unpackCovariance(vec3 packed) {
+        vec3 unpackCovariance(vec3 encoded) {
             return vec3(
-                packed.x * uCovRangeRg.y + uCovRangeRg.x,
-                packed.y * uCovRangeRg.w + uCovRangeRg.z,
-                packed.z * uCovRangeB.y + uCovRangeB.x
+                encoded.x * uCovRangeRg.y + uCovRangeRg.x,
+                encoded.y * uCovRangeRg.w + uCovRangeRg.z,
+                encoded.z * uCovRangeB.y + uCovRangeB.x
             );
         }
 
@@ -2083,13 +2089,13 @@ internal object GlesMgcRawSpatialShaders {
         uniform ivec2 uQuadSize;
         layout(location = 0) out highp int oBayerFixed16;
         void main() {
-            ivec2 packed = clamp(
+            ivec2 packedCoord = clamp(
                 ivec2(gl_FragCoord.xy),
                 ivec2(0),
                 ivec2(uQuadSize.x - 1, uQuadSize.y * 4 - 1)
             );
-            int phase = packed.y / uQuadSize.y;
-            ivec2 quad = ivec2(packed.x, packed.y - phase * uQuadSize.y);
+            int phase = packedCoord.y / uQuadSize.y;
+            ivec2 quad = ivec2(packedCoord.x, packedCoord.y - phase * uQuadSize.y);
             ivec2 phaseOffset = ivec2(phase & 1, phase >> 1);
             ivec2 source = min(quad * 2 + phaseOffset, uSourceSize - ivec2(1));
             vec2 valueAndWeight = texelFetch(uBayerAndWeight, source, 0).rg;

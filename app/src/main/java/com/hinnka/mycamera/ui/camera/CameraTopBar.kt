@@ -522,9 +522,10 @@ private fun RecordingHud(
     }
 }
 
-private fun formatRecordingDuration(elapsedMs: Long): String {
-    val totalSeconds = (elapsedMs / 1000L).coerceAtLeast(0L)
-    val minutes = totalSeconds / 60L
-    val seconds = totalSeconds % 60L
-    return "%02d:%02d".format(minutes, seconds)
+internal fun formatRecordingDuration(elapsedMs: Long): String {
+    val totalSeconds = elapsedMs.coerceAtLeast(0L) / 1000L
+    val hours = totalSeconds / 3600L
+    val minutes = (totalSeconds / 60L % 60L).toString().padStart(2, '0')
+    val seconds = (totalSeconds % 60L).toString().padStart(2, '0')
+    return if (hours > 0) "$hours:$minutes:$seconds" else "$minutes:$seconds"
 }

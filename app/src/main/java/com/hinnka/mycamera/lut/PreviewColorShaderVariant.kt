@@ -2,6 +2,7 @@ package com.hinnka.mycamera.lut
 
 import com.hinnka.mycamera.color.TransferCurve
 import com.hinnka.mycamera.model.ColorRecipeParams
+import com.hinnka.mycamera.raw.ColorSpace
 import kotlin.math.abs
 
 internal enum class PreviewColorTextureSource {
@@ -19,6 +20,9 @@ internal data class PreviewColorShaderVariant(
     val includeLutMask: Boolean = false,
     val includeJpegInputToneCurve: Boolean = false,
     val includeSpatialRecipeEffects: Boolean = false,
+    val includeColorRecipe: Boolean = true,
+    val includeLut: Boolean = true,
+    val directSrgbLut: Boolean = false,
 ) {
     companion object {
         fun forPass(
@@ -33,6 +37,12 @@ internal data class PreviewColorShaderVariant(
             return PreviewColorShaderVariant(
                 textureSource = textureSource,
                 includeHlgInput = hlgInput,
+                // On some GLES drivers the first draw compiles every dynamic branch.
+                // Keep a bare camera pass small, even when the preview later adds a LUT.
+                includeColorRecipe = !params.isDefault(),
+                includeLut = lutEnabled,
+                directSrgbLut = lutEnabled && !videoLogEnabled &&
+                    lutConfig?.colorSpace == ColorSpace.SRGB && lutCurve == TransferCurve.SRGB,
                 includeExtendedLutCurves = videoLogEnabled ||
                     (lutEnabled && lutCurve.shaderId !in SIMPLE_LUT_CURVES),
                 includeOklchDensity = abs(params.color) > EPSILON,

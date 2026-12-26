@@ -107,7 +107,7 @@ fun ColorWalkScreen(
                     }
                 },
                 actions = {},
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Black,
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White
@@ -458,7 +458,7 @@ private fun CompactLutRecommendationItem(
                     maxLines = 1
                 )
                 Text(
-                    text = lut.category ?: "Filter",
+                    text = lut.category.ifBlank { stringResource(R.string.filter) },
                     color = Color.White.copy(alpha = 0.4f),
                     fontSize = 10.sp,
                     modifier = Modifier.padding(top = 2.dp)

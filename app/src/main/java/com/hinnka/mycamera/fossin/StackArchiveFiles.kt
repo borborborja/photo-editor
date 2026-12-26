@@ -8,7 +8,10 @@ import java.util.zip.ZipInputStream
 /** All package paths, including references inside the manifest, stay inside the project. */
 internal object StackArchiveFiles {
     const val MANIFEST = "photo-editor-sidecar.json"
-    private const val MAX_MANIFEST_BYTES = 8L * 1024 * 1024
+    const val MAX_MANIFEST_BYTES = 8L * 1024 * 1024
+
+    const val MAX_BYTES = 512L * 1024 * 1024
+    const val MAX_ENTRIES = 4096
 
     fun isProjectId(value: String): Boolean = runCatching {
         UUID.fromString(value).toString().equals(value, ignoreCase = true)
@@ -32,8 +35,8 @@ internal object StackArchiveFiles {
     fun extract(
         source: InputStream,
         directory: File,
-        maxBytes: Long = 512L * 1024 * 1024,
-        maxEntries: Int = 4096,
+        maxBytes: Long = MAX_BYTES,
+        maxEntries: Int = MAX_ENTRIES,
     ) {
         val seen = mutableSetOf<String>()
         var total = 0L

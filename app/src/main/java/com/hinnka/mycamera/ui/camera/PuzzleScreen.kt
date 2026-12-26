@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -91,14 +92,14 @@ fun PuzzleScreen(
     val loadedPreviewBitmaps = remember { mutableStateMapOf<Uri, Bitmap>() }
 
     // 拼图配置参数
-    var columns by remember { mutableStateOf(2) }
-    var spacingDp by remember { mutableStateOf(8f) }
-    var cornerRadiusDp by remember { mutableStateOf(8f) }
+    var columns by remember { mutableIntStateOf(2) }
+    var spacingDp by remember { mutableFloatStateOf(8f) }
+    var cornerRadiusDp by remember { mutableFloatStateOf(8f) }
     var isWhiteBackground by remember { mutableStateOf(true) } // 背景颜色：纯白/纯黑
     var selectedFrameId by remember { mutableStateOf<String?>(null) } // 套用的边框水印 ID
 
     // 控制 Tab：0 - 照片, 1 - 排版, 2 - 水印
-    var controlTab by remember { mutableStateOf(0) }
+    var controlTab by remember { mutableIntStateOf(0) }
 
     // 预览图及加载状态
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -254,7 +255,7 @@ fun PuzzleScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Black,
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White
@@ -414,7 +415,7 @@ fun PuzzleScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = stringResource(R.string.items_selected, selectedPhotoUris.size),
+                                            text = pluralStringResource(R.plurals.items_selected, selectedPhotoUris.size, selectedPhotoUris.size),
                                             color = Color.White.copy(alpha = 0.5f),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold
@@ -823,7 +824,7 @@ fun calculatePuzzleLayout(
     if (photos.isEmpty()) return emptyList<PuzzleItemLayout>() to 0f
     
     val layouts = mutableListOf<PuzzleItemLayout>()
-    val columnHeights = FloatArray(columns) { 0f }
+    val columnHeights = FloatArray(columns)
     val columnWidth = (canvasWidth - (columns - 1) * gap - 2 * gap) / columns
     
     // 用于记录每一列中最后放置的普通照片在 layouts 中的索引

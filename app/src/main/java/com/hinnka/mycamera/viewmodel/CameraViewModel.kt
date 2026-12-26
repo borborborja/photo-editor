@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -561,6 +562,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     // 照片保存完成事件
     private val _imageSavedEvent = MutableSharedFlow<Unit>()
     val imageSavedEvent: SharedFlow<Unit> = _imageSavedEvent.asSharedFlow()
+    private val _videoSaveFailed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val videoSaveFailed = _videoSaveFailed.asSharedFlow()
 
     private val _isInitialized = MutableStateFlow(false)
     val isInitialized = _isInitialized.asStateFlow()
@@ -1988,7 +1991,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private val burstImages = mutableListOf<SafeImage>()
     private var burstCaptureInfo: CaptureInfo? = null
     private var burstPhotoId: String? = null
-    var burstImageCount by mutableStateOf(0)
+    var burstImageCount by mutableIntStateOf(0)
         private set
     private var quickShotBurstActive = false
     private var quickShotBurstCaptureInFlight = false
@@ -2118,6 +2121,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         _imageSavedEvent.emit(Unit)
                     }
                 }
+            } else {
+                _videoSaveFailed.tryEmit(Unit)
             }
         }
 
@@ -3838,10 +3843,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setCaptureMode(mode: CaptureMode) {
         if (mode != resolveCaptureModeForExperience(cameraExperience.value, mode)) return
-        if (state.value.videoRecordingState.isRecording && mode != state.value.captureMode) return
         val shouldDisableVideoLog = mode != CaptureMode.VIDEO &&
             state.value.videoConfig.logProfile != VideoLogProfile.OFF
-        cameraController.setCaptureMode(mode)
+        if (!cameraController.setCaptureMode(mode)) return
         resolveLutIdForMode(userPreferences.value, mode)?.let {
             applyLut(it)
         }

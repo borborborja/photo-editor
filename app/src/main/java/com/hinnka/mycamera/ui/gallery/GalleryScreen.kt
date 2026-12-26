@@ -1,6 +1,7 @@
 package com.hinnka.mycamera.ui.gallery
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -15,7 +16,6 @@ import android.widget.Toast
 import android.view.LayoutInflater
 import android.widget.ImageView
 import android.widget.TextView
-import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -38,16 +38,16 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -64,6 +64,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.hinnka.mycamera.R
 import com.hinnka.mycamera.gallery.MediaData
+import com.hinnka.mycamera.gallery.GalleryMediaAccess
 import com.hinnka.mycamera.ui.theme.AccentOrange
 import com.hinnka.mycamera.utils.OrientationObserver
 import com.hinnka.mycamera.viewmodel.GalleryBatchOperation
@@ -73,7 +74,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.recyclerview.widget.DiffUtil
 import android.os.Parcelable
@@ -81,18 +81,6 @@ import org.json.JSONObject
 import kotlin.math.abs
 import androidx.core.net.toUri
 import com.hinnka.mycamera.ui.icons.AppIcons
-
-private const val GALLERY_SCREEN_TAG = "GalleryScreen"
-
-private fun buildSystemGalleryMediaPickIntent(context: Context): Intent {
-    val systemGalleryIntent = buildSystemGalleryActionPickIntent()
-    if (systemGalleryIntent.hasAvailableActivity(context)) {
-        return systemGalleryIntent
-    }
-
-    PLog.d(GALLERY_SCREEN_TAG, "ACTION_PICK media picker unavailable, falling back to ACTION_GET_CONTENT")
-    return buildGetContentMediaPickIntent()
-}
 
 private fun buildSystemGalleryActionPickIntent(): Intent {
     return Intent(Intent.ACTION_PICK).apply {
@@ -112,10 +100,6 @@ private fun buildGetContentMediaPickIntent(): Intent {
 
 private fun buildGalleryMediaMimeTypes(): Array<String> {
     return arrayOf("image/*", "video/*")
-}
-
-private fun Intent.hasAvailableActivity(context: Context): Boolean {
-    return resolveActivity(context.packageManager) != null
 }
 
 /**
@@ -148,7 +132,7 @@ fun GalleryScreen(
     val hasPermission = viewModel.hasGalleryPermission
     val isBatchOperationRunning = isExporting || isPastingSettings
     val scope = rememberCoroutineScope()
-    var shouldRenderGrid by rememberSaveable { mutableStateOf(false) }
+    var refresh by remember { mutableIntStateOf(0) }
 
     BackHandler(enabled = isSelectionMode) {
         if (!isBatchOperationRunning) {
@@ -158,17 +142,13 @@ fun GalleryScreen(
 
     fun importSelectedMedia(uris: List<Uri>, videoUris: List<Uri?>? = null) {
         if (uris.isEmpty()) return
-        val uniqueUris = uris.distinct().also { distinct ->
-            if (distinct.size != uris.size) {
-                PLog.d("GalleryScreen", "Ignoring ${uris.size - distinct.size} duplicate selected media URI(s)")
-            }
+        val selected = linkedMapOf<Uri, Uri?>()
+        uris.forEachIndexed { index, uri ->
+            if (uri.scheme == "content" && selected[uri] == null) selected[uri] = videoUris?.getOrNull(index)
         }
-        val alignedVideoUris = videoUris?.let { uriVideoMap ->
-            uniqueUris.map { uri ->
-                val originalIndex = uris.indexOf(uri)
-                uriVideoMap.getOrNull(originalIndex)
-            }
-        }
+        if (selected.isEmpty()) return
+        val uniqueUris = selected.keys.toList()
+        val alignedVideoUris = videoUris?.let { selected.values.toList() }
         viewModel.importPhotos(uniqueUris, alignedVideoUris) { importedIds ->
             if (importedIds.size == 1) {
                 val newPhotoId = importedIds.first()
@@ -224,10 +204,9 @@ fun GalleryScreen(
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants ->
-        if (grants.values.all { it }) {
-            viewModel.checkGalleryPermission()
-        }
+    ) {
+        // A selection of photos is a successful grant even when both broad permissions are false.
+        refresh++
     }
 
     // Activity Result Launcher for batch delete confirmation
@@ -260,33 +239,13 @@ fun GalleryScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     // 首次进入时先让导航过渡完成，再挂载重型网格，避免首屏动画和列表构建抢主线程。
-    LaunchedEffect(Unit) {
-        viewModel.loadCurrentTabData()
-        delay(300L)
-        shouldRenderGrid = true
-    }
-
-    fun loadCurrentTabData() {
-        scope.launch {
+    // Reload on return from Settings, including changes to the set of selected photos.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, refresh) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             viewModel.loadCurrentTabData()
         }
     }
-
-    // 监听生命周期，onResume 时刷新列表
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                loadCurrentTabData()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-
 
     Scaffold(
         topBar = {
@@ -296,7 +255,7 @@ fun GalleryScreen(
                     title = {
                         if (isSelectionMode) {
                             Text(
-                                text = stringResource(R.string.items_selected, selectedPhotos.size),
+                                text = pluralStringResource(R.plurals.items_selected, selectedPhotos.size, selectedPhotos.size),
                                 color = Color.White
                             )
                         } else {
@@ -348,7 +307,21 @@ fun GalleryScreen(
                             }
                         } else {
                             IconButton(onClick = {
-                                launcher.launch(buildSystemGalleryMediaPickIntent(context))
+                                // Let Android resolve the picker at launch. A visibility query can hide
+                                // an installed OEM picker that supplies live-photo metadata.
+                                fun tryPicker(intent: Intent): Boolean = try {
+                                    launcher.launch(intent)
+                                    true
+                                } catch (_: ActivityNotFoundException) {
+                                    false
+                                } catch (_: SecurityException) {
+                                    false
+                                }
+                                if (!tryPicker(buildSystemGalleryActionPickIntent()) &&
+                                    !tryPicker(buildGetContentMediaPickIntent())
+                                ) {
+                                    Toast.makeText(context, R.string.editor_action_failed, Toast.LENGTH_SHORT).show()
+                                }
                             }) {
                                 Icon(
                                     imageVector = AppIcons.AddPhotoAlternate,
@@ -371,6 +344,14 @@ fun GalleryScreen(
                             }
                         }
                     )
+                    if (selectedTab == GalleryTab.SYSTEM && viewModel.hasLimitedGalleryAccess) {
+                        TextButton(
+                            onClick = { permissionLauncher.launch(GalleryMediaAccess.permissions()) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.editor_manage_photos), color = AccentOrange)
+                        }
+                    }
                 }
             }
         },
@@ -504,8 +485,9 @@ fun GalleryScreen(
                                             total ->
                                             Toast.makeText(
                                                 context,
-                                                resources.getString(
-                                                    R.string.paste_settings_complete,
+                                                resources.getQuantityString(
+                                                    R.plurals.paste_settings_complete,
+                                                    total,
                                                     successCount,
                                                     total
                                                 ),
@@ -588,9 +570,7 @@ fun GalleryScreen(
     ) { paddingValues ->
         PullToRefreshBox(
             isRefreshing = isLoading,
-            onRefresh = {
-                loadCurrentTabData()
-            },
+            onRefresh = { refresh++ },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
@@ -611,23 +591,13 @@ fun GalleryScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
-                        onClick = {
-                            val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                arrayOf(
-                                    android.Manifest.permission.READ_MEDIA_IMAGES,
-                                    android.Manifest.permission.READ_MEDIA_VIDEO
-                                )
-                            } else {
-                                arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
-                            }
-                            permissionLauncher.launch(permission)
-                        },
+                        onClick = { permissionLauncher.launch(GalleryMediaAccess.permissions()) },
                         colors = ButtonDefaults.buttonColors(containerColor = AccentOrange)
                     ) {
                         Text(stringResource(R.string.grant_permission))
                     }
                 }
-            } else if (photos.isEmpty()) {
+            } else if (photos.isEmpty() && !isLoading) {
                 // 空状态
                 Column(
                     modifier = Modifier.align(Alignment.Center),
@@ -640,7 +610,7 @@ fun GalleryScreen(
                         textAlign = TextAlign.Center
                     )
                 }
-            } else if (!shouldRenderGrid) {
+            } else if (photos.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
@@ -700,7 +670,7 @@ fun GalleryScreen(
             text = {
                 Column {
                     Text(
-                        text = stringResource(R.string.delete_multiple_confirm, selectedPhotos.size)
+                        text = pluralStringResource(R.plurals.delete_multiple_confirm, selectedPhotos.size, selectedPhotos.size)
                     )
                     if (viewModel.selectedTab == GalleryTab.PHOTON) {
                         if (exportedPhotosCount > 0) {
@@ -722,11 +692,15 @@ fun GalleryScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (selectedOnlyVideos) {
-                                        stringResource(R.string.delete_exported_videos_count, exportedPhotosCount)
-                                    } else {
-                                        stringResource(R.string.delete_exported_photos_count, exportedPhotosCount)
-                                    },
+                                    text = pluralStringResource(
+                                        when {
+                                            selectedOnlyVideos -> R.plurals.delete_exported_videos_count
+                                            selectedImageCount == selectedPhotos.size -> R.plurals.delete_exported_photos_count
+                                            else -> R.plurals.delete_exported_items_count
+                                        },
+                                        exportedPhotosCount,
+                                        exportedPhotosCount
+                                    ),
                                     color = Color.White,
                                     fontSize = 14.sp
                                 )
@@ -767,13 +741,13 @@ private fun GalleryTabRow(
     onTabSelected: (GalleryTab) -> Unit
 ) {
     val selectedTabIndex = selectedTab.ordinal
-    TabRow(
+    SecondaryTabRow(
         selectedTabIndex = selectedTabIndex,
         containerColor = Color(0xFF151515),
         contentColor = Color.White,
-        indicator = { tabPositions ->
+        indicator = {
             TabRowDefaults.SecondaryIndicator(
-                modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
+                modifier = Modifier.tabIndicatorOffset(selectedTabIndex),
                 color = AccentOrange
             )
         }
@@ -940,12 +914,13 @@ private class GalleryFastScrollerView(
     private val trackWidth = (6 * density).toInt()
     private val touchAreaWidth = (24 * density).toInt()
     private val bubbleMargin = (48 * density).toInt()
+    private val textBounds = Rect()
 
     private val thumbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xE6FF5722.toInt() // AccentOrange with alpha
     }
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x29FFFFFF.toInt() // White with 0.16 alpha
+        color = 0x29FFFFFF // White with 0.16 alpha
     }
     private val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.WHITE
@@ -1028,7 +1003,6 @@ private class GalleryFastScrollerView(
         // Draw bubble
         if (isDragging && dragLabel != null) {
             val label = dragLabel!!
-            val textBounds = Rect()
             textPaint.getTextBounds(label, 0, label.length, textBounds)
             val bubblePaddingH = 16 * density
             val bubblePaddingV = 10 * density
@@ -1129,10 +1103,6 @@ private class GalleryRecyclerAdapter : RecyclerView.Adapter<RecyclerView.ViewHol
     private var onPhotoClick: (GalleryTab, Int) -> Unit = { _, _ -> }
     private var onLoadMore: () -> Unit = {}
 
-    init {
-        setHasStableIds(true)
-    }
-
     fun bindState(
         entries: List<GalleryGridEntry>,
         selectedTab: GalleryTab,
@@ -1145,6 +1115,7 @@ private class GalleryRecyclerAdapter : RecyclerView.Adapter<RecyclerView.ViewHol
         onPhotoClick: (GalleryTab, Int) -> Unit,
         onLoadMore: () -> Unit
     ) {
+        val oldTab = this.selectedTab
         val oldEntries = this.entries
         val oldLoadingMore = this.isLoadingMore
         val oldSelectedPhotoIds = this.selectedPhotoIds
@@ -1162,6 +1133,15 @@ private class GalleryRecyclerAdapter : RecyclerView.Adapter<RecyclerView.ViewHol
         this.rotationDegrees = rotationDegrees
         this.onPhotoClick = onPhotoClick
         this.onLoadMore = onLoadMore
+
+        // Selection changes update badges only. Do not re-diff the entire library or reload thumbnails.
+        if (oldEntries === entries && oldTab == selectedTab && oldLoadingMore == isLoadingMore &&
+            oldIsLandscape == isLandscape && oldRotationDegrees == rotationDegrees) {
+            if (oldIsSelectionMode != isSelectionMode || oldSelectedPhotoIds != selectedPhotoIds) {
+                notifyItemRangeChanged(0, entries.size, SELECTION_CHANGED)
+            }
+            return
+        }
 
         val diffResult = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
             override fun getOldListSize(): Int = oldEntries.size + if (oldLoadingMore) 1 else 0
@@ -1197,7 +1177,7 @@ private class GalleryRecyclerAdapter : RecyclerView.Adapter<RecyclerView.ViewHol
                         val id = oldEntry.photo.id
                         val wasSelected = id in oldSelectedPhotoIds
                         val isSelected = id in selectedPhotoIds
-                        wasSelected == isSelected && oldEntry.photo.dateAdded == newEntry.photo.dateAdded
+                        wasSelected == isSelected && oldEntry == newEntry && oldTab == selectedTab
                     }
 
                     else -> false
@@ -1208,14 +1188,6 @@ private class GalleryRecyclerAdapter : RecyclerView.Adapter<RecyclerView.ViewHol
     }
 
     override fun getItemCount(): Int = entries.size + if (isLoadingMore) 1 else 0
-
-    override fun getItemId(position: Int): Long {
-        if (position >= entries.size) return "loading_more".hashCode().toLong()
-        return when (val entry = entries[position]) {
-            is GalleryGridEntry.Header -> entry.key.hashCode().toLong()
-            is GalleryGridEntry.Photo -> entry.photo.id.hashCode().toLong()
-        }
-    }
 
     override fun getItemViewType(position: Int): Int {
         if (position >= entries.size) return VIEW_TYPE_LOADING
@@ -1237,6 +1209,17 @@ private class GalleryRecyclerAdapter : RecyclerView.Adapter<RecyclerView.ViewHol
 
             else -> PhotoHolder(GalleryPhotoItemView(parent.context))
         }
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isNotEmpty() && payloads.all { it === SELECTION_CHANGED }) {
+            val entry = entries.getOrNull(position)
+            if (entry is GalleryGridEntry.Photo && holder is PhotoHolder) {
+                holder.updateSelection(entry.photo.id in selectedPhotoIds, isSelectionMode)
+            }
+            return
+        }
+        onBindViewHolder(holder, position)
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
@@ -1308,6 +1291,8 @@ private class GalleryRecyclerAdapter : RecyclerView.Adapter<RecyclerView.ViewHol
     ) : RecyclerView.ViewHolder(view) {
         private var job: Job? = null
 
+        fun updateSelection(selected: Boolean, selecting: Boolean) = view.bindSelection(selected, selecting)
+
         fun bind(
             photo: MediaData,
             viewModel: GalleryViewModel,
@@ -1344,6 +1329,7 @@ private class GalleryRecyclerAdapter : RecyclerView.Adapter<RecyclerView.ViewHol
     }
 
     private companion object {
+        val SELECTION_CHANGED = Any()
         const val VIEW_TYPE_HEADER = 0
         const val VIEW_TYPE_PHOTO = 1
         const val VIEW_TYPE_LOADING = 2
@@ -1381,6 +1367,7 @@ private class GalleryPhotoItemView(context: Context) : FrameLayout(context) {
             ViewGroup.LayoutParams.WRAP_CONTENT
         )
         contentLayer = findViewById(R.id.gallery_photo_content)
+        contentLayer.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         imageView = findViewById(R.id.gallery_photo_image)
         selectionOverlay = findViewById(R.id.gallery_photo_selection_overlay)
         selectionIcon = findViewById(R.id.gallery_photo_selection_icon)
@@ -1408,11 +1395,7 @@ private class GalleryPhotoItemView(context: Context) : FrameLayout(context) {
         boundPhotoId = photo.id
         aspectRatio = photo.galleryAspectRatio(isLandscape)
         imageView.setImageDrawable(null)
-        selectionOverlay.visibility = if (isSelectionMode && isSelected) VISIBLE else GONE
-        selectionIcon.visibility = if (isSelectionMode) VISIBLE else GONE
-        selectionIcon.setImageResource(
-            if (isSelected) R.drawable.ic_gallery_check_circle else R.drawable.ic_gallery_radio_unchecked
-        )
+        bindSelection(isSelected, isSelectionMode)
 
         videoBadge.visibility = if (photo.isVideo) VISIBLE else GONE
         videoDuration.text = photo.getFormattedDuration()
@@ -1422,6 +1405,15 @@ private class GalleryPhotoItemView(context: Context) : FrameLayout(context) {
             GalleryTab.PHOTON -> viewModel.isRawInGallery(photo.id)
             GalleryTab.SYSTEM -> photo.isSystemRawImage()
         }
+        contentDescription = buildList {
+            add(context.getString(if (photo.isVideo) R.string.capture_mode_video else R.string.capture_mode_photo))
+            add(photo.displayName)
+            if (photo.isVideo) add(photo.getFormattedDuration())
+            if (photo.isBurstPhoto) add(context.getString(R.string.editor_burst))
+            if (isRawPhoto) add(context.getString(R.string.gallery_raw_badge))
+            if (photo.isMotionPhoto) add(context.getString(R.string.settings_use_live_photo))
+            if (viewModel.selectedTab == GalleryTab.PHOTON && photo.sourceUri != null) add(context.getString(R.string.imported))
+        }.joinToString(", ")
         rawBadge.visibility = if (photo.isImage && isRawPhoto) VISIBLE else GONE
         rawBadge.text = context.getString(R.string.gallery_raw_badge)
         importedBadge.visibility =
@@ -1444,6 +1436,15 @@ private class GalleryPhotoItemView(context: Context) : FrameLayout(context) {
                 .start()
         }
         requestLayout()
+    }
+
+    fun bindSelection(selected: Boolean, selecting: Boolean) {
+        isSelected = selecting && selected
+        selectionOverlay.visibility = if (isSelected) VISIBLE else GONE
+        selectionIcon.visibility = if (selecting) VISIBLE else GONE
+        selectionIcon.setImageResource(
+            if (selected) R.drawable.ic_gallery_check_circle else R.drawable.ic_gallery_radio_unchecked
+        )
     }
 
     fun bindThumbnail(photoId: String, bitmap: Bitmap?) {

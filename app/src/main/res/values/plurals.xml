@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="delete_multiple_confirm">
+        <item quantity="one">Delete %1$d item?</item>
+        <item quantity="other">Delete %1$d items?</item>
+    </plurals>
+    <plurals name="delete_exported_items_count">
+        <item quantity="one">Also delete %1$d exported file</item>
+        <item quantity="other">Also delete %1$d exported files</item>
+    </plurals>
+    <plurals name="delete_exported_photos_count">
+        <item quantity="one">Also delete %1$d exported photo</item>
+        <item quantity="other">Also delete %1$d exported photos</item>
+    </plurals>
+    <plurals name="delete_exported_videos_count">
+        <item quantity="one">Also delete %1$d exported video</item>
+        <item quantity="other">Also delete %1$d exported videos</item>
+    </plurals>
+    <plurals name="items_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <plurals name="raw_dcp_import_partial">
+        <item quantity="one">Imported %1$d DCP profile. Failures · %2$d</item>
+        <item quantity="other">Imported %1$d DCP profiles. Failures · %2$d</item>
+    </plurals>
+    <plurals name="lens_override_count">
+        <item quantity="one">Default + %1$d lens override</item>
+        <item quantity="other">Default + %1$d lens overrides</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_success_count">
+        <item quantity="one">Imported %1$d noise model</item>
+        <item quantity="other">Imported %1$d noise models</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_partial">
+        <item quantity="one">Imported %1$d noise model. Failures · %2$d</item>
+        <item quantity="other">Imported %1$d noise models. Failures · %2$d</item>
+    </plurals>
+    <plurals name="apply_lut_success_multiple">
+        <item quantity="one">Applied %2$s to %1$d photo</item>
+        <item quantity="other">Applied %2$s to %1$d photos</item>
+    </plurals>
+    <plurals name="apply_lut_multi_summary">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <plurals name="import_success">
+        <item quantity="one">Imported %1$d item</item>
+        <item quantity="other">Imported %1$d items</item>
+    </plurals>
+    <plurals name="import_failed">
+        <item quantity="one">Could not import %1$d item</item>
+        <item quantity="other">Could not import %1$d items</item>
+    </plurals>
+    <plurals name="paste_settings_complete">
+        <item quantity="one">Pasted settings on %1$d of %2$d photo</item>
+        <item quantity="other">Pasted settings on %1$d of %2$d photos</item>
+    </plurals>
+    <plurals name="lut_creator_local_pairs_count">
+        <item quantity="one">Added %1$d image pair</item>
+        <item quantity="other">Added %1$d image pairs</item>
+    </plurals>
+    <plurals name="preset_import_success">
+        <item quantity="one">Imported %1$d preset</item>
+        <item quantity="other">Imported %1$d presets</item>
+    </plurals>
+    <plurals name="preset_import_failed">
+        <item quantity="one">Could not import %1$d preset</item>
+        <item quantity="other">Could not import %1$d presets</item>
+    </plurals>
+    <plurals name="preset_import_partial">
+        <item quantity="one">Imported %1$d preset. Failures · %2$d</item>
+        <item quantity="other">Imported %1$d presets. Failures · %2$d</item>
+    </plurals>
+</resources>

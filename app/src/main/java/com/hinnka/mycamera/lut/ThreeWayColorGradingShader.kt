@@ -31,7 +31,11 @@ internal object ThreeWayColorGradingShader {
         ) {
             vec3 safeAmounts = clamp(amounts, 0.0, 1.0);
             vec3 safeLuminances = clamp(luminances, -1.0, 1.0);
-            if (max(safeAmounts.x, max(safeAmounts.y, safeAmounts.z)) <= 0.0001) {
+            #ifndef INDEPENDENT_GRADING_LUMINANCE
+            safeLuminances *= safeAmounts;
+            #endif
+            vec3 adjustments = max(safeAmounts, abs(safeLuminances));
+            if (max(adjustments.x, max(adjustments.y, adjustments.z)) <= 0.0001) {
                 return color;
             }
 
@@ -65,10 +69,7 @@ internal object ThreeWayColorGradingShader {
                 gradingChromaAxis(hues.y, lumaWeights) * safeAmounts.y * tonalWeights.y +
                 gradingChromaAxis(hues.z, lumaWeights) * safeAmounts.z * tonalWeights.z;
 
-            float luminanceShift = dot(
-                safeLuminances * safeAmounts,
-                tonalWeights
-            ) * 0.28;
+            float luminanceShift = dot(safeLuminances, tonalWeights) * 0.28;
             vec3 gradingShift = chromaShift + vec3(luminanceShift);
             return color + luma * gradingShift * 0.62;
         }

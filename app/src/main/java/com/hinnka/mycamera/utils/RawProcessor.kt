@@ -4,7 +4,7 @@ import android.graphics.*
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.DngCreator
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
 import android.media.Image
 import android.util.Log
 import android.util.Size

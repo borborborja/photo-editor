@@ -22,13 +22,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -119,6 +119,7 @@ fun FilterManagementScreen(
     val customImportManager = viewModel.getCustomImportManager()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
 
     // 本地可变列表用于拖拽排序
     var localLutList by remember { mutableStateOf(availableLuts) }
@@ -402,7 +403,7 @@ fun FilterManagementScreen(
             title = {
                 if (isSelectionMode) {
                     Text(
-                        text = stringResource(R.string.selected_count, selectedIds.size),
+                        text = pluralStringResource(R.plurals.items_selected, selectedIds.size, selectedIds.size),
                         color = Color.White,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Medium
@@ -579,19 +580,17 @@ fun FilterManagementScreen(
 
             val copy_suffix = stringResource(R.string.copy_suffix)
 
-            ScrollableTabRow(
+            if (categories.isNotEmpty()) SecondaryScrollableTabRow(
                 selectedTabIndex = currentTabIndex,
                 containerColor = Color.Transparent,
                 contentColor = Color.White,
                 edgePadding = 16.dp,
                 divider = {},
-                indicator = { tabPositions ->
-                    if (currentTabIndex < tabPositions.size) {
-                        TabRowDefaults.SecondaryIndicator(
-                            modifier = Modifier.tabIndicatorOffset(tabPositions[currentTabIndex]),
-                            color = Color(0xFFFF6B35)
-                        )
-                    }
+                indicator = {
+                    TabRowDefaults.SecondaryIndicator(
+                        modifier = Modifier.tabIndicatorOffset(currentTabIndex),
+                        color = Color(0xFFFF6B35)
+                    )
                 }
             ) {
                 categories.forEachIndexed { index, category ->
@@ -1270,7 +1269,7 @@ fun FilterManagementScreen(
                                         focusedLabelColor = Color(0xFFFF6B35),
                                         unfocusedLabelColor = Color.White.copy(alpha = 0.5f)
                                     ),
-                                    modifier = Modifier.fillMaxWidth().menuAnchor()
+                                    modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                                 )
                                 ExposedDropdownMenu(
                                     expanded = expanded,
@@ -1317,7 +1316,7 @@ fun FilterManagementScreen(
                                         focusedLabelColor = Color(0xFFFF6B35),
                                         unfocusedLabelColor = Color.White.copy(alpha = 0.5f)
                                     ),
-                                    modifier = Modifier.fillMaxWidth().menuAnchor()
+                                    modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                                 )
                                 ExposedDropdownMenu(
                                     expanded = colorSpaceExpanded,
@@ -1460,12 +1459,13 @@ fun FilterManagementScreen(
 
                                 importResult = when {
                                     failCount == 0 && successCount == 1 -> null
-                                    failCount == 0 -> context.getString(R.string.import_success, successCount)
-                                    successCount == 0 -> context.getString(R.string.import_failed, failCount)
-                                    else -> context.getString(
-                                        R.string.import_success,
+                                    failCount == 0 -> resources.getQuantityString(R.plurals.import_success, successCount, successCount)
+                                    successCount == 0 -> resources.getQuantityString(R.plurals.import_failed, failCount, failCount)
+                                    else -> resources.getQuantityString(
+                                        R.plurals.import_success,
+                                        successCount,
                                         successCount
-                                    ) + ", " + context.getString(R.string.import_failed, failCount)
+                                    ) + ", " + resources.getQuantityString(R.plurals.import_failed, failCount, failCount)
                                 }
                             }
                         }

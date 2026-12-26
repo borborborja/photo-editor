@@ -163,11 +163,14 @@ class RealtimeVideoRenderer(
      *
      * @return 相机帧时间戳（纳秒）；没有有效帧时返回 null。
      */
-    fun renderLatestFrame(): Long? {
+    fun renderLatestFrame(discard: Boolean = false, pausedDurationNs: Long = 0L): Long? {
         if (!initialized || !makeCurrent()) return null
         val surfaceTexture = cameraSurfaceTexture ?: return null
         try {
+            // Camera2 can return in-flight buffers after the recording target has been detached.
+            // Acquiring those buffers releases the queue without submitting paused frames to the codec.
             surfaceTexture.updateTexImage()
+            if (discard) return null
             surfaceTexture.getTransformMatrix(stMatrix)
             updateCameraTransformGeometry()
         } catch (error: RuntimeException) {
@@ -235,7 +238,9 @@ class RealtimeVideoRenderer(
             }
         }
 
-        EGLExt.eglPresentationTimeANDROID(eglDisplay, encoderEglSurface, timestampNs)
+        // Correct the timestamp while its recording segment is known. Encoder output can arrive
+        // after another pause, and must keep the timing of the frame originally submitted.
+        EGLExt.eglPresentationTimeANDROID(eglDisplay, encoderEglSurface, timestampNs - pausedDurationNs)
         if (!EGL14.eglSwapBuffers(eglDisplay, encoderEglSurface)) {
             throw IllegalStateException(
                 "Realtime video eglSwapBuffers failed: 0x${Integer.toHexString(EGL14.eglGetError())}"

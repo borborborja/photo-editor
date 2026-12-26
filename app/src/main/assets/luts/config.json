@@ -4,6 +4,14 @@
       "id": "none",
       "name": {
         "en": "None",
+        "es": "Sin LUT",
+        "de": "Keine",
+        "fr": "Aucune",
+        "id": "Tanpa LUT",
+        "ja": "なし",
+        "ko": "없음",
+        "pt": "Nenhuma",
+        "th": "ไม่มี",
         "zh": "无"
       },
       "path": "",
@@ -14,6 +22,14 @@
       "id": "standard",
       "name": {
         "en": "Standard",
+        "es": "Estándar",
+        "de": "Standard",
+        "fr": "Standard",
+        "id": "Standar",
+        "ja": "標準",
+        "ko": "표준",
+        "pt": "Padrão",
+        "th": "มาตรฐาน",
         "zh": "标准"
       },
       "path": "standard.plut",
@@ -42,6 +58,14 @@
       "id": "monochrome",
       "name": {
         "en": "Monochrome",
+        "es": "Monocromo",
+        "de": "Monochrom",
+        "fr": "Monochrome",
+        "id": "Monokrom",
+        "ja": "モノクロ",
+        "ko": "흑백",
+        "pt": "Monocromático",
+        "th": "ขาวดำ",
         "zh": "徕卡黑白"
       },
       "path": "monochrome.plut",
@@ -60,6 +84,14 @@
       "id": "Hasselblad_portrait",
       "name": {
         "en": "Hasselblad Portrait",
+        "es": "Hasselblad Retrato",
+        "de": "Hasselblad Porträt",
+        "fr": "Hasselblad Portrait",
+        "id": "Hasselblad Potret",
+        "ja": "Hasselblad ポートレート",
+        "ko": "Hasselblad 인물",
+        "pt": "Hasselblad Retrato",
+        "th": "Hasselblad ภาพบุคคล",
         "zh": "哈苏人像"
       },
       "path": "Hasselblad_portrait.plut",
@@ -105,6 +137,14 @@
       "id": "ricoh_negative",
       "name": {
         "en": "Negative",
+        "es": "Negativo",
+        "de": "Negativ",
+        "fr": "Négatif",
+        "id": "Negatif",
+        "ja": "ネガ",
+        "ko": "네거티브",
+        "pt": "Negativo",
+        "th": "เนกาทีฟ",
         "zh": "理光负片"
       },
       "path": "ricoh_negative.plut",
@@ -116,6 +156,14 @@
       "id": "ricoh_positive",
       "name": {
         "en": "Positive",
+        "es": "Positivo",
+        "de": "Positiv",
+        "fr": "Positif",
+        "id": "Positif",
+        "ja": "ポジ",
+        "ko": "포지티브",
+        "pt": "Positivo",
+        "th": "โพซิทีฟ",
         "zh": "理光正片"
       },
       "path": "ricoh_positive.plut",
@@ -126,6 +174,14 @@
       "id": "ricoh_gr2_positive",
       "name": {
         "en": "Positive GR2",
+        "es": "Positivo GR2",
+        "de": "Positiv GR2",
+        "fr": "Positif GR2",
+        "id": "Positif GR2",
+        "ja": "ポジ GR2",
+        "ko": "포지티브 GR2",
+        "pt": "Positivo GR2",
+        "th": "โพซิทีฟ GR2",
         "zh": "理光正片GR2"
       },
       "path": "Ricoh_GR2_POSI.plut",
@@ -136,6 +192,14 @@
       "id": "ricoh_green",
       "name": {
         "en": "Green",
+        "es": "Verde",
+        "de": "Grün",
+        "fr": "Vert",
+        "id": "Hijau",
+        "ja": "グリーン",
+        "ko": "녹색",
+        "pt": "Verde",
+        "th": "เขียว",
         "zh": "电影绿"
       },
       "path": "ricoh_green.plut",
@@ -146,6 +210,14 @@
       "id": "ricoh_yellow",
       "name": {
         "en": "Yellow",
+        "es": "Amarillo",
+        "de": "Gelb",
+        "fr": "Jaune",
+        "id": "Kuning",
+        "ja": "イエロー",
+        "ko": "노란색",
+        "pt": "Amarelo",
+        "th": "เหลือง",
         "zh": "电影黄"
       },
       "path": "ricoh_yellow.plut",
@@ -216,6 +288,14 @@
       "id": "lumix_portrait",
       "name": {
         "en": "Lumix Portrait",
+        "es": "Lumix Retrato",
+        "de": "Lumix Porträt",
+        "fr": "Lumix Portrait",
+        "id": "Lumix Potret",
+        "ja": "Lumix ポートレート",
+        "ko": "Lumix 인물",
+        "pt": "Lumix Retrato",
+        "th": "Lumix ภาพบุคคล",
         "zh": "Lumix肖像"
       },
       "path": "lumix_portrait.plut",
@@ -226,6 +306,14 @@
       "id": "lumix_nat",
       "name": {
         "en": "Lumix Nature",
+        "es": "Lumix Natural",
+        "de": "Lumix Natürlich",
+        "fr": "Lumix Naturel",
+        "id": "Lumix Alami",
+        "ja": "Lumix ナチュラル",
+        "ko": "Lumix 자연",
+        "pt": "Lumix Natural",
+        "th": "Lumix ธรรมชาติ",
         "zh": "Lumix自然"
       },
       "path": "lumix_nat.plut",
@@ -236,6 +324,14 @@
       "id": "lumix_vivid",
       "name": {
         "en": "Lumix Vivid",
+        "es": "Lumix Vívido",
+        "de": "Lumix Lebhaft",
+        "fr": "Lumix Vif",
+        "id": "Lumix Cerah",
+        "ja": "Lumix ビビッド",
+        "ko": "Lumix 선명",
+        "pt": "Lumix Vívido",
+        "th": "Lumix สดใส",
         "zh": "Lumix生动"
       },
       "path": "lumix_vivid.plut",

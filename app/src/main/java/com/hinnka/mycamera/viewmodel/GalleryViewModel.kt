@@ -19,6 +19,8 @@ import androidx.lifecycle.viewModelScope
 import com.hinnka.mycamera.data.ContentRepository
 import com.hinnka.mycamera.frame.FrameInfo
 import com.hinnka.mycamera.gallery.GalleryManager
+import com.hinnka.mycamera.gallery.GalleryMediaAccess
+import com.hinnka.mycamera.gallery.toggleVisibleSelection
 import com.hinnka.mycamera.gallery.MediaData
 import com.hinnka.mycamera.gallery.MediaMetadata
 import com.hinnka.mycamera.gallery.MediaType
@@ -198,8 +200,9 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     val isPhotonLoadingMore: StateFlow<Boolean> = _isPhotonLoadingMore.asStateFlow()
 
     // 权限状态
-    var hasGalleryPermission by mutableStateOf(false)
-        private set
+    private var galleryAccess by mutableStateOf(GalleryMediaAccess.None)
+    val hasGalleryPermission get() = galleryAccess != GalleryMediaAccess.None
+    val hasLimitedGalleryAccess get() = galleryAccess == GalleryMediaAccess.Limited
 
     // 分享状态
     private val _isSharing = MutableStateFlow(false)
@@ -228,7 +231,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     // 视频导出状态
     var isVideoExporting by mutableStateOf(false)
         private set
-    var videoExportProgress by mutableStateOf(0)
+    var videoExportProgress by mutableIntStateOf(0)
         private set
 
     // 多选模式
@@ -239,7 +242,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     val selectedPhotos = mutableStateListOf<MediaData>()
 
     // 当前查看的照片索引
-    var currentPhotoIndex by mutableStateOf(0)
+    var currentPhotoIndex by mutableIntStateOf(0)
         private set
 
     // 编辑状态
@@ -858,6 +861,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
      */
     suspend fun selectTab(tab: GalleryTab) {
         if (selectedTab != tab) {
+            exitSelectionMode()
             selectedTab = tab
             loadCurrentTabData()
         }
@@ -866,18 +870,12 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     /**
      * 检查并更新权限状态
      */
-    fun checkGalleryPermission() {
-        val context = getApplication<Application>()
-        hasGalleryPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
-                context.checkSelfPermission(android.Manifest.permission.READ_MEDIA_VIDEO) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        } else {
-            context.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        }
-        if (hasGalleryPermission && selectedTab == GalleryTab.SYSTEM && _systemPhotos.value.isEmpty()) {
-            viewModelScope.launch {
-                loadSystemPhotos(reset = true)
-            }
+    private fun checkGalleryPermission() {
+        val previous = galleryAccess
+        galleryAccess = GalleryMediaAccess.current(getApplication())
+        if (galleryAccess != previous && galleryAccess != GalleryMediaAccess.Full) {
+            _systemPhotos.value = emptyList()
+            if (selectedTab == GalleryTab.SYSTEM) exitSelectionMode()
         }
     }
 
@@ -885,8 +883,9 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
      * 加载系统照片
      */
     suspend fun loadSystemPhotos(reset: Boolean = false) {
-        if (!hasGalleryPermission || !reset) return
-        loadSystemPhotosInternal()
+        if (!reset) return
+        checkGalleryPermission()
+        if (hasGalleryPermission) loadSystemPhotosInternal()
     }
 
     private suspend fun loadSystemPhotosInternal() {
@@ -898,7 +897,13 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             hasMoreSystemPhotos = false
 
             val newPhotos = repository.getAllSystemPhotos()
+            if (!hasGalleryPermission) return
             _systemPhotos.value = newPhotos
+            if (selectedTab == GalleryTab.SYSTEM && isSelectionMode) {
+                val accessible = newPhotos.mapTo(hashSetOf()) { it.id }
+                selectedPhotos.removeAll { it.id !in accessible }
+                if (selectedPhotos.isEmpty()) exitSelectionMode()
+            }
             systemOffset = newPhotos.size
             hasMoreSystemPhotos = false
         } catch (e: Exception) {
@@ -1459,8 +1464,9 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
      * 切换照片选中状态
      */
     fun togglePhotoSelection(photo: MediaData) {
-        if (selectedPhotos.contains(photo)) {
-            selectedPhotos.remove(photo)
+        val index = selectedPhotos.indexOfFirst { it.id == photo.id }
+        if (index >= 0) {
+            selectedPhotos.removeAt(index)
         } else {
             selectedPhotos.add(photo)
         }
@@ -1475,12 +1481,9 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
      * 全选/取消全选
      */
     fun toggleSelectAll() {
-        if (selectedPhotos.size == _photos.value.size) {
-            selectedPhotos.clear()
-        } else {
-            selectedPhotos.clear()
-            selectedPhotos.addAll(_photos.value)
-        }
+        val next = toggleVisibleSelection(currentPhotos.value, selectedPhotos)
+        selectedPhotos.clear()
+        if (next.isEmpty()) exitSelectionMode() else selectedPhotos.addAll(next)
     }
 
     /**
@@ -3107,6 +3110,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         maxEdge: Int = FULL_QUALITY_PREVIEW_MAX_EDGE
     ): Bitmap? {
         if (photo.isVideo) return null
+        if (bitmap != null && showOrigin) return bitmap
         return withContext(Dispatchers.IO) {
             try {
                 val context = getApplication<Application>()
@@ -3193,7 +3197,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     finalNR = editNoiseReduction.value
                     finalCNR = editChromaNoiseReduction.value
                 } else {
-                    finalMetadata = metadata
+                    finalMetadata = if (bitmap != null && photo.isBurstPhoto) metadata.forBurstFrame() else metadata
 
                     if (!ignoreDenoise) {
                         finalS = finalMetadata.sharpening ?: 0f
@@ -3213,10 +3217,10 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     finalMetadata = finalMetadata.copy(frameId = null)
                 }
 
-                // 使用多级缓存优化性能
-                val previewCacheKey = previewCacheKey(photo, finalMetadata, showOrigin, maxEdge)
-
-                val cached = previewBitmapCache.get(previewCacheKey)
+                // An explicit bitmap may represent any frame in the same burst. Neither read
+                // nor populate the shared cover cache with these pixels.
+                val previewCacheKey = if (bitmap == null) previewCacheKey(photo, finalMetadata, showOrigin, maxEdge) else null
+                val cached = previewCacheKey?.let { previewBitmapCache.get(it) }
                 if (cached != null && !cached.isRecycled) {
                     return@withContext cached
                 }
@@ -3249,8 +3253,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 } ?: return@withContext null
 
                 // 只在全分辨率路径下缓存原始底图（避免低分辨率污染 origin 缓存）
-                if (showOrigin && maxEdge >= FULL_QUALITY_PREVIEW_MAX_EDGE) {
-                    previewBitmapCache.put(previewCacheKey(photo, finalMetadata, true), currentBitmap)
+                if (showOrigin && maxEdge >= FULL_QUALITY_PREVIEW_MAX_EDGE && previewCacheKey != null) {
+                    previewBitmapCache.put(previewCacheKey, currentBitmap)
                 }
 
                 if (showOrigin) {
@@ -3279,11 +3283,12 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                         false
                     )
                     // 只在全分辨率路径下更新亮度估计（结果更准确）
-                    if (maxEdge >= FULL_QUALITY_PREVIEW_MAX_EDGE) {
-                        currentBrightness[photo.id] = estimateAverageBrightness(result)
+                    if (previewCacheKey != null) {
+                        if (maxEdge >= FULL_QUALITY_PREVIEW_MAX_EDGE) {
+                            currentBrightness[photo.id] = estimateAverageBrightness(result)
+                        }
+                        previewBitmapCache.put(previewCacheKey, result)
                     }
-                    // 存入缓存
-                    previewBitmapCache.put(previewCacheKey, result)
 
                     result
                 }
@@ -3657,6 +3662,51 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 refreshingPhotos.remove(photo.id)
             }
         }
+    }
+
+    // Derived gainmaps, denoised images and depth maps belong to the cover, not to
+    // individual burst frames. Reusing them could export a completely different shot.
+    private fun MediaMetadata.forBurstFrame() = copy(
+        manualHdrEffectEnabled = false,
+        hasAiDenoisedBase = false,
+        hasEmbeddedGainmap = false,
+        computationalAperture = null,
+    )
+
+    suspend fun exportBurstFrames(photo: MediaData, frames: List<IndexedValue<File>>): Boolean {
+        if (!photo.isBurstPhoto || frames.isEmpty()) return false
+        val context = getApplication<Application>()
+        val count = withContext(Dispatchers.IO) {
+            val metadata = (GalleryManager.loadMetadata(context, photo.id) ?: photo.metadata ?: MediaMetadata()).forBurstFrame()
+            val quality = photoQuality.firstOrNull() ?: 95
+            var exported = 0
+            for ((index, file) in frames) {
+                ensureActive()
+                try {
+                    // A null input to exportPhoto would silently use the group's cover instead.
+                    val frame = GalleryManager.loadBitmap(context, Uri.fromFile(file)) ?: continue
+                    try {
+                        if (GalleryManager.exportPhoto(
+                                context, photo.id, frame, contentRepository.photoProcessor,
+                                metadata, 0f, 0f, 0f, quality, suffix = "burst${index + 1}"
+                            )
+                        ) exported++
+                    } finally {
+                        if (!frame.isRecycled) frame.recycle()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: OutOfMemoryError) {
+                    PLog.e(TAG, "Insufficient memory for burst export", e)
+                    break
+                } catch (e: Exception) {
+                    PLog.e(TAG, "Failed to export burst frame", e)
+                }
+            }
+            exported
+        }
+        if (count > 0) loadPhotos()
+        return count == frames.size
     }
 
     /**

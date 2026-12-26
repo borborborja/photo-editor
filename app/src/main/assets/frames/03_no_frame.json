@@ -2,6 +2,14 @@
     "id": "no_frame",
     "name": {
         "en": "Overlay",
+        "es": "Superposición",
+        "de": "Überlagerung",
+        "fr": "Superposition",
+        "id": "Hamparan",
+        "ja": "オーバーレイ",
+        "ko": "오버레이",
+        "pt": "Sobreposição",
+        "th": "ซ้อนทับ",
         "zh": "无框水印"
     },
     "version": 1,

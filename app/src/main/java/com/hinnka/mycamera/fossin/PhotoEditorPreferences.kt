@@ -5,10 +5,15 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -34,8 +39,11 @@ internal data class PhotoEditorPreferences(
 internal class PhotoEditorPreferencesRepository(context: Context) {
     private val appContext = context.applicationContext
 
-    val preferences: Flow<PhotoEditorPreferences> = appContext.photoEditorPreferencesStore.data.map { values ->
-        PhotoEditorPreferences(
+    val preferences: Flow<PhotoEditorPreferences> = appContext.photoEditorPreferencesStore.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map(::decode)
+
+    private fun decode(values: Preferences) = PhotoEditorPreferences(
             theme = values[THEME]?.let { name ->
                 runCatching { PhotoEditorThemeMode.valueOf(name) }.getOrNull()
             } ?: PhotoEditorThemeMode.System,
@@ -46,31 +54,16 @@ internal class PhotoEditorPreferencesRepository(context: Context) {
             hapticsEnabled = values[HAPTICS] ?: true,
             touchIndicatorEnabled = values[TOUCH_INDICATOR] ?: true,
             jpegQuality = (values[JPEG_QUALITY] ?: 96).coerceIn(80, 100),
-            exportMaxEdge = values[EXPORT_MAX_EDGE] ?: 4096,
-            rawExportMaxEdge = values[RAW_EXPORT_MAX_EDGE] ?: 0,
+            exportMaxEdge = values[EXPORT_MAX_EDGE]?.takeIf { it in exportSizes } ?: 4096,
+            rawExportMaxEdge = values[RAW_EXPORT_MAX_EDGE]?.takeIf { it in exportSizes } ?: 0,
             metadata = values[METADATA]?.let { name ->
                 runCatching { PhotoEditorExportMetadata.valueOf(name) }.getOrNull()
             } ?: PhotoEditorExportMetadata.Preserve,
         )
-    }
 
     suspend fun update(transform: (PhotoEditorPreferences) -> PhotoEditorPreferences) {
         appContext.photoEditorPreferencesStore.edit { values ->
-            val current = PhotoEditorPreferences(
-                theme = values[THEME]?.let { runCatching { PhotoEditorThemeMode.valueOf(it) }.getOrNull() }
-                    ?: PhotoEditorThemeMode.System,
-                gesturesEnabled = values[GESTURES]
-                    ?: appContext.getSharedPreferences("fossin_editor_preferences", Context.MODE_PRIVATE)
-                        .getBoolean("gesture_mode_enabled", true),
-                hapticsEnabled = values[HAPTICS] ?: true,
-                touchIndicatorEnabled = values[TOUCH_INDICATOR] ?: true,
-                jpegQuality = (values[JPEG_QUALITY] ?: 96).coerceIn(80, 100),
-                exportMaxEdge = values[EXPORT_MAX_EDGE] ?: 4096,
-                rawExportMaxEdge = values[RAW_EXPORT_MAX_EDGE] ?: 0,
-                metadata = values[METADATA]?.let { runCatching { PhotoEditorExportMetadata.valueOf(it) }.getOrNull() }
-                    ?: PhotoEditorExportMetadata.Preserve,
-            )
-            val next = transform(current)
+            val next = transform(decode(values))
             values[THEME] = next.theme.name
             values[GESTURES] = next.gesturesEnabled
             values[HAPTICS] = next.hapticsEnabled
@@ -82,13 +75,13 @@ internal class PhotoEditorPreferencesRepository(context: Context) {
         }
     }
 
-    suspend fun clearTransientData() {
-        appContext.cacheDir.resolve("fossin-raw-imports").deleteRecursively()
-        appContext.cacheDir.resolve("shared").deleteRecursively()
-        appContext.cacheDir.resolve("updates").deleteRecursively()
+    suspend fun clearTransientData(): Boolean = withContext(Dispatchers.IO) {
+        val folders = listOf("fossin-raw-imports", "fossin-export", "shared", "updates")
+        folders.map { appContext.cacheDir.resolve(it).deleteRecursively() }.all { it }
     }
 
     private companion object {
+        val exportSizes = setOf(0, 2048, 4096)
         val THEME = stringPreferencesKey("theme")
         val GESTURES = booleanPreferencesKey("gestures_enabled")
         val HAPTICS = booleanPreferencesKey("haptics_enabled")

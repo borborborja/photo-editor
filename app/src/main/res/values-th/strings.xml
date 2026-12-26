@@ -58,7 +58,7 @@
     <string name="video_bitrate_chip">อัตรารหัส</string>
 
     <!-- Permissions -->
-    <string name="camera_permission_required">จำเป็นต้องมีการอนุญาตเข้าถึงกล้องและไมโครโฟน</string>
+    <string name="camera_permission_required">อนุญาตให้เข้าถึงกล้องเพื่อถ่ายภาพ</string>
     <string name="grant_permission">อนุญาตสิทธิ์</string>
 
     <!-- Zoom -->
@@ -104,16 +104,12 @@
     <string name="crop_original">ต้นฉบับ</string>
     <string name="crop_reset">รีเซ็ต</string>
     <string name="delete_confirm">ลบรูปภาพนี้หรือไม่?</string>
-    <string name="delete_multiple_confirm">ลบรูปภาพ %d รูปหรือไม่?</string>
-    <string name="delete_exported_photos_count">ลบ %d รูปภาพที่ส่งออกด้วย</string>
-    <string name="delete_exported_videos_count">ลบ %d วิดีโอที่ส่งออกด้วย</string>
     <string name="no_photos">ยังไม่มีรูปภาพ</string>
     <string name="photo_info">ข้อมูลรูปภาพ</string>
     <string name="video_info">ข้อมูลวิดีโอ</string>
     <string name="filter">LUT</string>
     <string name="export_confirm">ส่งออกรูปภาพพร้อมใช้ LUT หรือไม่?</string>
-    <string name="items_selected">เลือกแล้ว %d รายการ</string>
-    <string name="selected">เลือกแล้ว</string>
+    <string name="selected_option">เลือกแล้ว</string>
     <string name="imported">นำเข้าแล้ว</string>
     <string name="photo_info_date">วันที่</string>
     <string name="photo_info_resolution">ความละเอียด</string>
@@ -147,7 +143,7 @@
     <string name="default_from_photo">ค่าเริ่มต้นจากรูปภาพ</string>
     <string name="font_option">แบบอักษร</string>
     <string name="default_text">ค่าเริ่มต้น</string>
-    <string name="custom_import">นำเข้า...</string>
+    <string name="custom_import">นำเข้า…</string>
 
     <!-- Settings -->
     <string name="settings_title">ตั้งค่า</string>
@@ -209,7 +205,6 @@
     <string name="raw_dcp_import">นำเข้า DCP</string>
     <string name="raw_dcp_import_success">DCP ที่นำเข้า: %1$s</string>
     <string name="raw_dcp_import_success_count">นำเข้าการกำหนดค่า %1$d DCP แล้ว</string>
-    <string name="raw_dcp_import_partial">นำเข้าการกำหนดค่า %1$d DCP แล้ว %2$d ล้มเหลว</string>
     <string name="raw_dcp_import_failed">การนำเข้า DCP ล้มเหลว</string>
     <string name="raw_dcp_delete_success">ลบ DCP แล้ว</string>
     <string name="raw_dcp_delete_failed">ลบ DCP ไม่สำเร็จ</string>
@@ -391,7 +386,7 @@
     <string name="recipe_tab_lens">บรรยากาศ</string>
     <string name="recipe_tab_post">ขั้นตอนส่งออก</string>
     <string name="recipe_tab_remarks">หมายเหตุ</string>
-    <string name="recipe_placeholder_remarks">คลิกเพื่อเพิ่มข้อสังเกต...</string>
+    <string name="recipe_placeholder_remarks">คลิกเพื่อเพิ่มข้อสังเกต…</string>
 
     <!-- Post-Processing Parameters (Capture/Edit only) -->
 
@@ -418,19 +413,17 @@
     <string name="settings_restore_settings_description">กู้คืนจากไฟล์ ZIP สำรองก่อนหน้า อาจต้องรีสตาร์ทแอปจึงจะมีผล</string>
     <string name="backup_success">สำรองข้อมูลสำเร็จ</string>
     <string name="backup_failed">การสำรองข้อมูลล้มเหลว</string>
-    <string name="backup_in_progress">กำลังสำรองข้อมูลการตั้งค่าและการปรับแต่ง...</string>
+    <string name="backup_in_progress">กำลังสำรองข้อมูลการตั้งค่าและการปรับแต่ง…</string>
     <string name="restore_success">กู้คืนสำเร็จ โปรดรีสตาร์ทแอปพลิเคชัน</string>
     <string name="restore_failed">การกู้คืนล้มเหลว</string>
-    <string name="restore_in_progress">กำลังคืนค่าการตั้งค่าและการปรับแต่ง...</string>
+    <string name="restore_in_progress">กำลังคืนค่าการตั้งค่าและการปรับแต่ง…</string>
     <string name="filter_management_title">การจัดการ LUT</string>
     <string name="apply_lut_title">ใช้ LUT</string>
-    <string name="apply_lut_processing">กำลังใช้ LUT...</string>
-    <string name="apply_lut_processing_progress">กำลังใช้ LUT...(%1$d/%2$d)</string>
+    <string name="apply_lut_processing">กำลังใช้ LUT…</string>
+    <string name="apply_lut_processing_progress">กำลังใช้ LUT…(%1$d/%2$d)</string>
     <string name="apply_lut_processing_progress_detail">กำลังประมวลผลรูปภาพ %1$d / %2$d</string>
     <string name="apply_lut_success">ใช้ %1$s แล้ว</string>
-    <string name="apply_lut_success_multiple">%2$s นำไปใช้กับรูปภาพ %1$d</string>
     <string name="apply_lut_failed">การใช้ LUT ล้มเหลว</string>
-    <string name="apply_lut_multi_summary">%1$d รูปภาพ</string>
     <string name="apply_lut_permission_title">จำเป็นต้องเข้าถึงไฟล์</string>
     <string name="apply_lut_permission_message">การใช้ LUT โดยการแชร์รูปภาพต้องอาศัยสิทธิ์การจัดการไฟล์ โปรดให้สิทธิ์การเข้าถึงแก่แอปพลิเคชันก่อน</string>
     <string name="apply_lut_permission_confirm">เพื่ออนุญาต</string>
@@ -460,9 +453,7 @@
     <string name="edit_category">แก้ไขหมวดหมู่</string>
     <string name="batch_edit_category">แก้ไขหมวดหมู่แบบกลุ่ม</string>
     <string name="drag_to_reorder_categories">ลากที่จับเพื่อจัดลำดับแท็บใหม่</string>
-    <string name="selected_count">เลือกแล้ว %d รายการ</string>
     <string name="category">หมวดหมู่</string>
-    <string name="import_failed">นำเข้าล้มเหลว: %d รายการ</string>
     <string name="common_categories">หมวดหมู่ทั่วไป</string>
     <string name="delete_category_title">ลบหมวดหมู่</string>
     <string name="delete_category_message">คุณแน่ใจหรือไม่ว่าต้องการลบหมวดหมู่ \\"%s\\"? LUT ในหมวดหมู่นี้จะถูกรีเซ็ตเป็นแบบไม่ระบุหมวดหมู่</string>
@@ -616,17 +607,17 @@
     <string name="settings_donation_description">สนับสนุนการพัฒนา Photon Camera</string>
     <string name="settings_check_update">ตรวจสอบการอัปเดต</string>
     <string name="settings_check_update_description">เวอร์ชันปัจจุบัน: %1$s</string>
-    <string name="settings_check_update_running">กำลังตรวจสอบและดาวน์โหลดการอัปเดต...</string>
-    <string name="update_checking">กำลังตรวจสอบการอัปเดต...</string>
+    <string name="settings_check_update_running">กำลังตรวจสอบและดาวน์โหลดการอัปเดต…</string>
+    <string name="update_checking">กำลังตรวจสอบการอัปเดต…</string>
     <string name="update_no_update">เป็นเวอร์ชั่นล่าสุดแล้ว</string>
-    <string name="update_downloading">พบเวอร์ชันใหม่ กำลังดาวน์โหลด APK...</string>
+    <string name="update_downloading">พบเวอร์ชันใหม่ กำลังดาวน์โหลด APK…</string>
     <string name="update_failed">การอัปเดตล้มเหลว โปรดลองอีกครั้งในภายหลัง</string>
     <string name="update_ready_title">การอัปเดตพร้อมแล้ว</string>
     <string name="update_ready_message">ดาวน์โหลด APK ที่อัปเดตแล้ว คุณต้องการติดตั้งตอนนี้หรือไม่?</string>
     <string name="update_install_now">ติดตั้ง</string>
     <string name="update_install_permission_hint">โปรดอนุญาตให้แอปนี้ติดตั้งแอปที่ไม่รู้จัก จากนั้นคลิกติดตั้งอีกครั้ง</string>
     <string name="settings_background_description">เปลี่ยนรูปพื้นหลังของแอป</string>
-    <string name="settings_custom_background">กำหนดเอง...</string>
+    <string name="settings_custom_background">กำหนดเอง…</string>
     <string name="settings_default_focal_length_description">ตั้งค่าระยะโฟกัสที่จะสลับไปใช้อัตโนมัติเมื่อเริ่มแอป</string>
     <string name="settings_custom_lens_ids">รหัสเลนส์ที่กำหนดเอง</string>
     <string name="settings_custom_lens_ids_description">เพิ่มรหัสกล้องด้วยตนเอง โดยแยกหลายรหัสด้วยเครื่องหมายจุลภาค เมื่อการตรวจจับพร้อมใช้งาน ระบบจะเพิ่มเข้าไปในรายการเลนส์และรหัสพิเศษจะแสดงขึ้น</string>
@@ -662,7 +653,6 @@
     <string name="new_category">หมวดหมู่ใหม่</string>
     <string name="category_name">ชื่อหมวดหมู่</string>
     <string name="import_to_category">นำเข้าสู่หมวดหมู่</string>
-    <string name="import_success">นำเข้ารายการสำเร็จ %d รายการ</string>
     <string name="settings_default_focal_length">ระยะโฟกัสเริ่มต้น</string>
     <string name="settings_raw_exposure_compensation">การชดเชยแสง</string>
     <string name="settings_spectral_film">การจำลองฟิล์มสเปกตรัม</string>
@@ -772,16 +762,15 @@
     <string name="lut_creator_local_step_select_source_desc">ขั้นแรกเลือกภาพต้นฉบับที่ไม่มีสไตล์ หลังจากการเลือกเสร็จสิ้น คุณจะเข้าสู่ขั้นตอนถัดไปทันทีและเลือกการเรนเดอร์ที่เกี่ยวข้องต่อไป</string>
     <string name="lut_creator_local_step_select_target">ขั้นตอนที่ 2: เลือกการเรนเดอร์</string>
     <string name="lut_creator_local_step_select_target_desc">ขั้นตอนปัจจุบันคือการเลือกการเรนเดอร์ โปรดลองเลือกเวอร์ชันที่สอดคล้องกับองค์ประกอบและฉากของภาพต้นฉบับ</string>
-    <string name="lut_creator_local_pairs_count">เพิ่มรูปภาพกลุ่ม %1$d แล้ว</string>
     <string name="lut_creator_local_pending_target">ขณะนี้ยังมีการเรนเดอร์อีก 1 ชุดที่ยังขาดอยู่</string>
     <string name="lut_creator_local_ready_status">คุณสามารถเพิ่มกลุ่มรูปภาพต่อไปหรือเริ่มการวิเคราะห์ได้โดยตรง</string>
     <string name="lut_creator_start_local_analysis">เริ่มการวิเคราะห์ในพื้นที่</string>
-    <string name="lut_creator_analyzing">กำลังวิเคราะห์สไตล์ภาพ...</string>
+    <string name="lut_creator_analyzing">กำลังวิเคราะห์สไตล์ภาพ…</string>
     <string name="lut_creator_analysis_complete">วิเคราะห์เสร็จแล้ว!</string>
     <string name="lut_creator_ai_restored_preview">ดูตัวอย่างภาพต้นฉบับที่กู้คืนโดย AI</string>
     <string name="lut_creator_lut_name_hint">ชื่อเริ่มต้นของ LUT</string>
     <string name="lut_creator_generate_save">สร้างและบันทึก</string>
-    <string name="lut_creator_generating">กำลังสร้างข้อมูล 3D LUT...</string>
+    <string name="lut_creator_generating">กำลังสร้างข้อมูล 3D LUT…</string>
     <string name="lut_creator_success">สร้าง LUT สำเร็จแล้ว!</string>
     <string name="lut_creator_finish">เสร็จ</string>
     <string name="lut_creator_error">ข้อผิดพลาด: %s</string>
@@ -814,11 +803,11 @@
 
     <string name="settings_ai_model">แบบจำลองการสกัดด้วย AI</string>
     <string name="settings_ai_model_desc">เลือกแบบจำลอง AI</string>
-    <string name="settings_ai_model_loading">กำลังโหลดโมเดล...</string>
-    <string name="settings_ai_model_select">คลิกที่นี่เพื่อเลือกรุ่น...</string>
+    <string name="settings_ai_model_loading">กำลังโหลดโมเดล…</string>
+    <string name="settings_ai_model_select">คลิกที่นี่เพื่อเลือกรุ่น…</string>
     <string name="settings_ai_model_fetching">กำลังขอรายชื่อ…</string>
     <string name="settings_ai_model_empty">ไม่พบรุ่นที่มีจำหน่าย</string>
-    <string name="settings_ai_model_custom">ปรับแต่ง...</string>
+    <string name="settings_ai_model_custom">ปรับแต่ง…</string>
     <string name="settings_ai_model_custom_dialog_title">โมเดล AI แบบกำหนดเอง</string>
     <string name="settings_ai_model_custom_dialog_desc">กรอกชื่อโมเดล AI ที่จะใช้</string>
     <string name="imaging">ภาพ</string>
@@ -831,7 +820,7 @@
     <string name="ai_service">บริการเอไอ</string>
     <string name="ai_denoise_title">AI การลดเสียงรบกวนแบบลึก</string>
     <string name="ai_denoise_description">ใช้โครงข่ายประสาทเทียมเพื่อสร้างรายละเอียดคุณภาพของภาพขึ้นมาใหม่</string>
-    <string name="ai_denoise_processing">กำลังประมวลผล... %1$.1f%%</string>
+    <string name="ai_denoise_processing">กำลังประมวลผล… %1$.1f%%</string>
     <string name="ai_denoise_failed">การลดสัญญาณรบกวน AI ล้มเหลว</string>
 
     <!-- 测光模式 -->
@@ -861,7 +850,7 @@
     <string name="lut_synthesis_bake_params">การอบพารามิเตอร์การให้เกรดสี</string>
     <string name="lut_synthesis_empty_layers">ยังไม่มีเลเยอร์ LUT ที่ซ้อนทับ คลิกเครื่องหมาย \"+\" ด้านล่างเพื่อเพิ่ม</string>
     <string name="lut_synthesis_enter_name">ป้อนข้อมูล LUT</string>
-    <string name="lut_synthesis_saving">การประกอบและส่งออก LUT...</string>
+    <string name="lut_synthesis_saving">การประกอบและส่งออก LUT…</string>
     <string name="lut_synthesis_default_preview">การแสดงตัวอย่างเริ่มต้น</string>
     <string name="lut_synthesis_select_gallery">ตัวอย่างการเลือกอัลบั้ม</string>
     <string name="lut_synthesis_compare_tip">กดภาพตัวอย่างค้างไว้เพื่อเปรียบเทียบกับภาพต้นฉบับ</string>
@@ -890,9 +879,9 @@
     <string name="apply_frame_success">ใช้เส้นขอบสำเร็จ</string>
 
     <!-- Presets Panel -->
-    <string name="preset_title">ค่าเริ่มต้น</string>
+    <string name="preset_title">พรีเซ็ต</string>
     <string name="preset_new">พรีเซ็ตใหม่</string>
-    <string name="preset_delete_confirm">คุณแน่ใจหรือไม่ว่าต้องการลบค่าที่ตั้งล่วงหน้านี้</string>
+    <string name="preset_delete_confirm">ลบพรีเซ็ตนี้ไหม</string>
     <string name="preset_name_hint">ชื่อเริ่มต้น</string>
     <string name="preset_builtin_portrait">ภาพเหมือนของญี่ปุ่น</string>
     <string name="preset_builtin_classic_film">ภาพยนตร์คลาสสิก</string>
@@ -902,7 +891,7 @@
     <string name="preset_save">บันทึก</string>
     <string name="preset_editor_title">แก้ไขการตั้งค่าการถ่ายภาพล่วงหน้า</string>
     <string name="preset_new_preset_default">ค่าที่ตั้งล่วงหน้าใหม่</string>
-    <string name="preset_name_label">ชื่อเริ่มต้น</string>
+    <string name="preset_name_label">ชื่อพรีเซ็ต</string>
     <string name="preset_restore_defaults">คืนค่าที่ตั้งไว้ล่วงหน้าเริ่มต้น</string>
     <string name="preset_restore_defaults_confirm">การเรียกคืนค่าที่ตั้งล่วงหน้าเริ่มต้นจะล้างการแทนที่ที่กำหนดเองทั้งหมด คุณต้องการดำเนินการต่อหรือไม่?</string>
     <string name="preset_custom_badge">ปรับแต่ง</string>
@@ -919,9 +908,6 @@
     <string name="settings_raw_max_default_sharpening_description">ความคมชัดที่ใช้เป็นค่าเริ่มต้นเมื่อประมวลผลภาพ RAWmax</string>
     <string name="preset_import">นำเข้าพรีเซ็ต</string>
     <string name="preset_export">ส่งออกพรีเซ็ต</string>
-    <string name="preset_import_success">นำเข้าพรีเซ็ตแล้ว %1$d รายการ</string>
-    <string name="preset_import_failed">นำเข้าพรีเซ็ตไม่สำเร็จ %1$d รายการ</string>
-    <string name="preset_import_partial">นำเข้าแล้ว %1$d รายการ; ไม่สำเร็จ %2$d รายการ</string>
     <string name="preset_export_success">ส่งออกพรีเซ็ตสำเร็จ</string>
     <string name="preset_export_failed">ส่งออกพรีเซ็ตไม่สำเร็จ</string>
     <string name="video_preview_failed">ไม่สามารถโหลดตัวอย่างวิดีโอได้</string>

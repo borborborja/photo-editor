@@ -2,6 +2,7 @@ package com.hinnka.mycamera.utils
 
 import android.graphics.*
 import android.media.Image
+import android.os.Build
 import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 import com.hinnka.mycamera.camera.AspectRatio
@@ -122,7 +123,12 @@ object BitmapUtils {
 
         return try {
             // A. 创建局部解码器
-            decoder = BitmapRegionDecoder.newInstance(bytes, 0, bytes.size, false)
+            decoder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                BitmapRegionDecoder.newInstance(bytes, 0, bytes.size)
+            } else {
+                @Suppress("DEPRECATION") // Android 11 requires the isShareable parameter.
+                BitmapRegionDecoder.newInstance(bytes, 0, bytes.size, false)
+            }
             // B. 解码裁切区域 (无缩放，高质量)
             rawCroppedBitmap = decoder.decodeRegion(cropRect, null)
             // C. 应用物理旋转

@@ -6,6 +6,7 @@ import android.os.Build
 import android.util.Log
 import android.util.Size
 import com.hinnka.mycamera.utils.PLog
+import java.util.Locale
 
 /**
  * 高分辨率拍照能力检测工具
@@ -36,7 +37,7 @@ object HighResolutionHelper {
         val megapixels: Double get() = pixels / 1_000_000.0
         
         override fun toString(): String {
-            return "${size.width}x${size.height} (${String.format("%.1f", megapixels)}MP, format=$format)"
+            return "${size.width}x${size.height} (${String.format(Locale.getDefault(), "%.1f", megapixels)}MP, format=$format)"
         }
     }
     

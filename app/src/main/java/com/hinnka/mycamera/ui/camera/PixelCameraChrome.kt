@@ -8,16 +8,20 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,18 +33,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.hinnka.mycamera.R
@@ -48,6 +63,20 @@ import com.hinnka.mycamera.camera.CameraState
 import com.hinnka.mycamera.gallery.MediaData
 import com.hinnka.mycamera.ui.icons.AppIcons
 import com.hinnka.mycamera.video.CaptureMode
+import com.hinnka.mycamera.video.VideoRecordingState
+
+internal val CameraTopBarBaseTopPadding = 24.dp
+
+/** Keep controls still when Android temporarily shows the clock or its camera/microphone indicator. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun cameraBarTopInset(): Dp = with(LocalDensity.current) {
+    maxOf(
+        CameraTopBarBaseTopPadding,
+        WindowInsets.statusBarsIgnoringVisibility.getTop(this).toDp(),
+        WindowInsets.displayCutout.getTop(this).toDp(),
+    )
+}
 
 /**
  * Presentation-only camera chrome.  It deliberately has no Photon-specific
@@ -57,6 +86,7 @@ import com.hinnka.mycamera.video.CaptureMode
 @Composable
 fun PixelCameraTopBar(
     captureMode: CaptureMode,
+    recording: VideoRecordingState,
     flashMode: Int,
     videoTorchEnabled: Boolean,
     isPro: Boolean,
@@ -71,8 +101,7 @@ fun PixelCameraTopBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(start = 16.dp, end = 16.dp, top = cameraBarTopInset(), bottom = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -96,20 +125,69 @@ fun PixelCameraTopBar(
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (isPro && rawEnabled) PixelCameraStatusChip("RAW", accent)
-            if (isPro && lutEnabled) PixelCameraStatusChip("LUT", accent)
-            if (focusLocked) PixelCameraStatusChip("AF LOCK", accent)
+        Row(
+            modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (recording.isRecording) {
+                CameraRecordingTimer(recording)
+            } else {
+                if (isPro && rawEnabled) PixelCameraStatusChip("RAW", accent)
+                if (isPro && lutEnabled) PixelCameraStatusChip("LUT", accent)
+                if (focusLocked) PixelCameraStatusChip(stringResource(R.string.editor_focus_locked), accent)
+            }
         }
 
         PixelCameraGlassButton(
             onClick = onControlsClick,
-            buttonDescription = if (isPro) "Controls Pro" else "Controls",
+            buttonDescription = stringResource(
+                if (isPro) R.string.camera_experience_pro_switch else R.string.editor_camera_controls
+            ),
         ) {
             Icon(
                 imageVector = AppIcons.Tune,
                 contentDescription = null,
                 tint = Color.White,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CameraRecordingTimer(recording: VideoRecordingState) {
+    val time = formatRecordingDuration(recording.elapsedMs)
+    val description = stringResource(
+        if (recording.isPaused) R.string.editor_video_paused else R.string.editor_video_recording,
+        time,
+    )
+    Surface(
+        modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+        shape = RoundedCornerShape(20.dp),
+        color = Color.Black.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (recording.isPaused) {
+                Icon(AppIcons.Pause, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFFFFCF61))
+            } else {
+                Box(Modifier.size(10.dp).background(Color(0xFFFF5656), CircleShape))
+            }
+            Text(
+                text = time,
+                color = Color.White,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = 9.sp,
+                    maxFontSize = 15.sp,
+                ),
             )
         }
     }
@@ -148,6 +226,8 @@ private fun PixelCameraStatusChip(label: String, accent: Color) {
     ) {
         Text(
             text = label,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             color = Color.White,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
@@ -249,7 +329,7 @@ fun PixelCameraCaptureControls(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (state.captureMode == CaptureMode.QUICK_SHOT) {
-            PixelCameraStatusChip("RÀPIDA", MaterialTheme.colorScheme.primary)
+            PixelCameraStatusChip(stringResource(R.string.capture_mode_quick_shot), MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(8.dp))
         }
         Row(
@@ -260,7 +340,9 @@ fun PixelCameraCaptureControls(
             if (isRecording) {
                 PixelCameraRoundAction(
                     icon = if (state.videoRecordingState.isPaused) Icons.Default.PlayArrow else AppIcons.Pause,
-                    description = if (state.videoRecordingState.isPaused) "Resume video" else "Pause video",
+                    description = stringResource(
+                        if (state.videoRecordingState.isPaused) R.string.editor_camera_resume else R.string.editor_camera_pause
+                    ),
                     onClick = onPauseToggle,
                 )
             } else {
@@ -272,7 +354,7 @@ fun PixelCameraCaptureControls(
                 isCapturing = state.isCapturing,
                 isRecording = isRecording,
                 isProcessing = isProcessing,
-                enabled = !state.isCapturing && !isProcessing,
+                enabled = !isProcessing && (isRecording || (state.isPreviewActive && !state.isCapturing)),
                 allowLongPress = allowLongPress,
                 onClick = onCaptureClick,
                 onLongPressStart = onLongPressStart,
@@ -298,7 +380,7 @@ fun PixelCameraCaptureControls(
         PixelCameraModeRail(
             selected = selectedMode,
             enabled = modeEnabled,
-            onSelected = onModeSelected,
+            onSelected = { if (state.captureMode != it) onModeSelected(it) },
         )
     }
 }
@@ -367,7 +449,7 @@ private fun PixelCameraShutter(
         targetValue = if (isRecording) 0.54f else 0.86f,
         label = "pixelShutterCenterScale",
     )
-    var longPressStarted = false
+    val capture by rememberUpdatedState(onClick)
     val shutterDescription = when {
         isRecording -> stringResource(R.string.camera_stop_video)
         captureMode == CaptureMode.VIDEO -> stringResource(R.string.camera_start_video)
@@ -377,10 +459,19 @@ private fun PixelCameraShutter(
         modifier = Modifier
             .size(82.dp)
             .clip(CircleShape)
-            .semantics { contentDescription = shutterDescription }
-            .pointerInput(enabled, allowLongPress, isRecording) {
+            .semantics {
+                contentDescription = shutterDescription
+                role = Role.Button
+                if (!enabled) disabled()
+                onClick {
+                    if (enabled) capture()
+                    enabled
+                }
+            }
+            .pointerInput(enabled, allowLongPress, isRecording, captureMode) {
+                var longPressStarted = false
                 detectTapGestures(
-                    onTap = { if (enabled) onClick() },
+                    onTap = { if (enabled) capture() },
                     onLongPress = if (allowLongPress && !isRecording) {
                         {
                             if (enabled) {

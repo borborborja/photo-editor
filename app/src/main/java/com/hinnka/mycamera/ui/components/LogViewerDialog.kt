@@ -9,9 +9,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -72,10 +74,9 @@ fun LogViewerDialog(
                 LogViewerHeader(
                     logCount = logs.size,
                     onDownload = {
-                        val formattedLogs = PLog.getFormattedLogs()
                         coroutineScope.launch {
                             val fileName = withContext(Dispatchers.IO) {
-                                downloadLogs(context, formattedLogs).getOrNull()
+                                downloadLogs(context, PLog.getFormattedLogs()).getOrNull()
                             }
                             val message = if (fileName != null) {
                                 downloadSuccessMessage.format(fileName)
@@ -87,7 +88,7 @@ fun LogViewerDialog(
                     },
                     onClear = {
                         PLog.clearLogs()
-                        Toast.makeText(context, "日志已清空", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, R.string.editor_logs_cleared, Toast.LENGTH_SHORT).show()
                         onDismiss()
                     },
                     onDismiss = onDismiss
@@ -105,7 +106,7 @@ fun LogViewerDialog(
                 if (logs.isEmpty()) {
                     EmptyLogsView()
                 } else {
-                    LogContentView(logs = logs, context = context)
+                    LogContentView(logs = logs)
                 }
             }
         }
@@ -129,15 +130,15 @@ private fun LogViewerHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "日志查看器",
+                text = stringResource(R.string.settings_log_viewer),
                 color = Color.White,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "共 $logCount 条日志",
+                text = "${stringResource(R.string.logs)} · $logCount",
                 color = Color.White.copy(alpha = 0.6f),
                 fontSize = 12.sp
             )
@@ -168,19 +169,15 @@ private fun LogViewerHeader(
                 )
             ) {
                 Icon(
-                    imageVector = Icons.Default.Clear,
-                    contentDescription = "清空日志",
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = stringResource(R.string.editor_logs_clear),
                     tint = Color(0xFFF44336)
                 )
             }
 
             // 关闭按钮
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = "关闭",
-                    color = Color.White,
-                    fontSize = 14.sp
-                )
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.close), tint = Color.White)
             }
         }
     }
@@ -194,6 +191,7 @@ private fun LogStatsBar(logStats: Map<PLog.LogLevel, Int>) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -234,7 +232,7 @@ private fun RowScope.LogLevelChip(
             Text(
                 text = count.toString(),
                 color = Color.White,
-                fontSize = 11.sp
+                fontSize = 12.sp
             )
         }
     }
@@ -258,12 +256,12 @@ private fun EmptyLogsView() {
                 fontSize = 48.sp
             )
             Text(
-                text = "暂无日志记录",
+                text = stringResource(R.string.editor_logs_empty),
                 color = Color.White.copy(alpha = 0.6f),
                 fontSize = 16.sp
             )
             Text(
-                text = "应用运行时的日志将显示在这里",
+                text = stringResource(R.string.settings_log_viewer_description),
                 color = Color.White.copy(alpha = 0.4f),
                 fontSize = 12.sp
             )
@@ -275,34 +273,14 @@ private fun EmptyLogsView() {
  * 日志内容视图
  */
 @Composable
-private fun LogContentView(
-    logs: List<PLog.LogEntry>,
-    context: Context
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
+private fun LogContentView(logs: List<PLog.LogEntry>) {
+    Surface(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        shape = RoundedCornerShape(8.dp),
+        color = Color(0xFF1E1E1E)
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            shape = RoundedCornerShape(8.dp),
-            color = Color(0xFF1E1E1E)
-        ) {
-            val verticalScrollState = rememberScrollState()
-            val horizontalScrollState = rememberScrollState()
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(verticalScrollState)
-                    .horizontalScroll(horizontalScrollState)
-                    .padding(12.dp)
-            ) {
-                logs.forEach { logEntry ->
-                    LogEntryItem(logEntry = logEntry, context = context)
-                }
-            }
+        LazyColumn(contentPadding = PaddingValues(12.dp)) {
+            items(logs) { entry -> LogEntryItem(entry) }
         }
     }
 }
@@ -311,10 +289,7 @@ private fun LogContentView(
  * 单条日志项
  */
 @Composable
-private fun LogEntryItem(
-    logEntry: PLog.LogEntry,
-    context: Context
-) {
+private fun LogEntryItem(logEntry: PLog.LogEntry) {
     val levelColor = when (logEntry.level) {
         PLog.LogLevel.VERBOSE -> Color(0xFF9E9E9E)
         PLog.LogLevel.DEBUG -> Color(0xFF2196F3)
@@ -334,9 +309,9 @@ private fun LogEntryItem(
         ) {
             // 时间戳
             Text(
-                text = logEntry.getFormattedTime(),
+                text = remember(logEntry) { logEntry.getFormattedTime() },
                 color = Color(0xFF888888),
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 fontFamily = FontFamily.Monospace
             )
 
@@ -350,7 +325,7 @@ private fun LogEntryItem(
                     PLog.LogLevel.ERROR -> "E"
                 },
                 color = levelColor,
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace
             )
@@ -359,7 +334,7 @@ private fun LogEntryItem(
             Text(
                 text = logEntry.tag,
                 color = Color(0xFF00BCD4),
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 fontFamily = FontFamily.Monospace
             )
@@ -369,7 +344,7 @@ private fun LogEntryItem(
         Text(
             text = logEntry.message,
             color = Color.White,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontFamily = FontFamily.Monospace,
             modifier = Modifier.padding(start = 4.dp, top = 2.dp)
         )
@@ -377,9 +352,9 @@ private fun LogEntryItem(
         // 异常堆栈
         logEntry.throwable?.let { throwable ->
             Text(
-                text = android.util.Log.getStackTraceString(throwable),
+                text = remember(throwable) { android.util.Log.getStackTraceString(throwable) },
                 color = Color(0xFFFF5252),
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 fontFamily = FontFamily.Monospace,
                 modifier = Modifier.padding(start = 4.dp, top = 4.dp)
             )
@@ -419,7 +394,7 @@ private fun downloadLogs(context: Context, text: String): Result<String> = runCa
         }
         values.clear()
         values.put(MediaStore.Downloads.IS_PENDING, 0)
-        resolver.update(uri, values, null, null)
+        check(resolver.update(uri, values, null, null) == 1)
         fileName
     } catch (error: Throwable) {
         resolver.delete(uri, null, null)

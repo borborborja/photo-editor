@@ -66,6 +66,7 @@ object VideoMediaStoreWriter {
             PLog.e(TAG, "External video output requested without a tree URI")
             return null
         }
+        var created: Uri? = null
         return try {
             val treeUri = Uri.parse(treeUriString)
             val treeDocumentId = DocumentsContract.getTreeDocumentId(treeUri)
@@ -76,25 +77,35 @@ object VideoMediaStoreWriter {
                 "video/mp4",
                 fileName
             ) ?: throw IllegalStateException("Cannot create output document")
+            created = uri
             val descriptor = context.contentResolver.openFileDescriptor(uri, "rw")
                 ?: throw IllegalStateException("Cannot open output descriptor")
             PendingVideo(uri, descriptor, isMediaStorePending = false)
         } catch (e: Exception) {
             PLog.e(TAG, "Failed to create external video output", e)
+            created?.let { uri -> runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) } }
             null
         }
     }
 
+    /** Finalize the writer before clearing IS_PENDING. Remote document providers may not support fsync. */
     fun publishPendingVideo(context: Context, pendingVideo: PendingVideo): Uri? {
-        if (!pendingVideo.isMediaStorePending) {
-            return pendingVideo.uri
-        }
         return try {
-            val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.IS_PENDING, 0)
-                put(MediaStore.MediaColumns.DATE_MODIFIED, System.currentTimeMillis() / 1000)
+            pendingVideo.descriptor.use { descriptor ->
+                if (pendingVideo.isMediaStorePending) {
+                    descriptor.fileDescriptor.sync()
+                    check(descriptor.statSize > 0L) { "Empty video output" }
+                }
             }
-            context.contentResolver.update(pendingVideo.uri, values, null, null)
+            if (pendingVideo.isMediaStorePending) {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    put(MediaStore.MediaColumns.DATE_MODIFIED, System.currentTimeMillis() / 1000)
+                }
+                check(context.contentResolver.update(pendingVideo.uri, values, null, null) > 0) {
+                    "Pending video was removed before publication"
+                }
+            }
             pendingVideo.uri
         } catch (e: Exception) {
             PLog.e(TAG, "Failed to publish pending video", e)
@@ -103,6 +114,7 @@ object VideoMediaStoreWriter {
     }
 
     fun discardPendingVideo(context: Context, pendingVideo: PendingVideo) {
+        runCatching { pendingVideo.descriptor.close() }
         try {
             if (pendingVideo.isMediaStorePending) {
                 context.contentResolver.delete(pendingVideo.uri, null, null)
@@ -121,53 +133,23 @@ object VideoMediaStoreWriter {
         recordingPath: VideoRecordingPath = VideoRecordingPath.DCIM_PHOTON,
         recordingTreeUri: String? = null
     ): Uri? = withContext(Dispatchers.IO) {
-        if (!sourceFile.exists() || sourceFile.length() <= 0L) {
-            return@withContext null
-        }
-
-        val fileName = buildFileName(dateTakenMs)
-        if (recordingPath == VideoRecordingPath.EXTERNAL_TREE) {
-            val output = createTreeVideo(context, recordingTreeUri, fileName)
-                ?: return@withContext null
-            return@withContext try {
-                output.descriptor.use { descriptor ->
-                    ParcelFileDescriptor.AutoCloseOutputStream(descriptor).use { outputStream ->
-                        sourceFile.inputStream().use { input ->
-                            input.copyTo(outputStream)
-                        }
-                    }
-                }
-                output.uri
-            } catch (e: Exception) {
-                PLog.e(TAG, "Failed to publish external video", e)
-                discardPendingVideo(context, output)
-                null
-            }
-        }
-
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
-            put(MediaStore.MediaColumns.RELATIVE_PATH, recordingPath.relativePath)
-            put(MediaStore.MediaColumns.DATE_ADDED, dateTakenMs / 1000)
-            put(MediaStore.MediaColumns.DATE_MODIFIED, dateTakenMs / 1000)
-        }
-
-        val uri = context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+        val sourceBytes = sourceFile.length()
+        if (!sourceFile.isFile || sourceBytes <= 0L) return@withContext null
+        val pending = createPendingVideo(context, dateTakenMs, recordingPath, recordingTreeUri)
             ?: return@withContext null
-
-        try {
-            context.contentResolver.openOutputStream(uri)?.use { output ->
+        val result = try {
+            ParcelFileDescriptor.AutoCloseOutputStream(pending.descriptor.dup()).use { output ->
                 sourceFile.inputStream().use { input ->
-                    input.copyTo(output)
+                    check(input.copyTo(output) == sourceBytes) { "Source changed during video export" }
                 }
-            } ?: return@withContext null
-            uri
+            }
+            publishPendingVideo(context, pending)
         } catch (e: Exception) {
-            PLog.e(TAG, "Failed to publish video", e)
-            context.contentResolver.delete(uri, null, null)
+            PLog.e(TAG, "Failed to copy video", e)
             null
         }
+        if (result == null) discardPendingVideo(context, pending)
+        result
     }
 
     private fun buildFileName(dateTakenMs: Long): String {

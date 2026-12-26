@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hinnka.mycamera.R
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -70,7 +71,7 @@ fun ParameterRuler(
 
     val currentValueState by rememberUpdatedState(currentValue)
     val resetValueState by rememberUpdatedState(resetValue)
-    var selectedValue by remember(parameter) { mutableStateOf(currentValue) }
+    var selectedValue by remember(parameter) { mutableFloatStateOf(currentValue) }
     val isAdjustableState by rememberUpdatedState(isAdjustable)
     val scaleValues = remember(parameter, minValue, maxValue) {
         getScaleValues(parameter, minValue, maxValue)
@@ -548,8 +549,8 @@ private fun formatParameterValue(parameter: CameraParameter, value: Float): Stri
 
             when {
                 abs(value - rounded) < epsilon -> rounded.toString()
-                value > 0 -> String.format("+%.1f", value)
-                else -> String.format("%.1f", value)
+                value > 0 -> String.format(Locale.getDefault(), "+%.1f", value)
+                else -> String.format(Locale.getDefault(), "%.1f", value)
             }
         }
 
@@ -573,8 +574,8 @@ private fun formatParameterValue(parameter: CameraParameter, value: Float): Stri
             if (value <= 0.01f) "∞"
             else {
                 val meters = 1.0f / value
-                if (meters >= 1.0f) String.format("%.1fm", meters)
-                else String.format("%dcm", (meters * 100).toInt())
+                if (meters >= 1.0f) String.format(Locale.getDefault(), "%.1fm", meters)
+                else String.format(Locale.getDefault(), "%dcm", (meters * 100).toInt())
             }
         }
 

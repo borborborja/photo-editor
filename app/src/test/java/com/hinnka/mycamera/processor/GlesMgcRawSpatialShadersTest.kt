@@ -210,7 +210,10 @@ class GlesMgcRawSpatialShadersTest {
         assertTrue(shader.contains("* (1.0 / 16384.0)"))
         assertTrue(shader.contains("float channelShading"))
         assertTrue(shader.contains("out highp uvec4 oRgb16"))
-        assertTrue(shader.contains("oRgb16[uChannel] = encodedValue"))
+        assertFalse(shader.contains("oRgb16[uChannel]"))
+        for (channel in 0..2) {
+            assertTrue(shader.contains("uChannel == $channel ? encodedValue : 0u"))
+        }
         assertFalse(shader.contains("uimage2D"))
         assertFalse(shader.contains("imageLoad"))
         assertFalse(shader.contains("imageStore"))

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="delete_multiple_confirm">
+        <item quantity="other">%1$d 件の項目を削除しますか？</item>
+    </plurals>
+    <plurals name="delete_exported_items_count">
+        <item quantity="other">書き出したファイル %1$d 件も削除</item>
+    </plurals>
+    <plurals name="delete_exported_photos_count">
+        <item quantity="other">書き出した写真 %1$d 枚も削除</item>
+    </plurals>
+    <plurals name="delete_exported_videos_count">
+        <item quantity="other">書き出した動画 %1$d 本も削除</item>
+    </plurals>
+    <plurals name="items_selected">
+        <item quantity="other">%1$d 件選択中</item>
+    </plurals>
+    <plurals name="raw_dcp_import_partial">
+        <item quantity="other">DCP プロファイル %1$d 件を読み込み、%2$d 件失敗しました</item>
+    </plurals>
+    <plurals name="lens_override_count">
+        <item quantity="other">標準設定とレンズ別の設定 %1$d 件</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_success_count">
+        <item quantity="other">ノイズモデル %1$d 件を読み込みました</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_partial">
+        <item quantity="other">ノイズモデル %1$d 件を読み込み、%2$d 件失敗しました</item>
+    </plurals>
+    <plurals name="apply_lut_success_multiple">
+        <item quantity="other">写真 %1$d 枚に %2$s を適用しました</item>
+    </plurals>
+    <plurals name="apply_lut_multi_summary">
+        <item quantity="other">写真 %1$d 枚</item>
+    </plurals>
+    <plurals name="import_success">
+        <item quantity="other">%1$d 件の項目を読み込みました</item>
+    </plurals>
+    <plurals name="import_failed">
+        <item quantity="other">%1$d 件の項目を読み込めませんでした</item>
+    </plurals>
+    <plurals name="paste_settings_complete">
+        <item quantity="other">写真 %2$d 枚のうち %1$d 枚に設定を貼り付けました</item>
+    </plurals>
+    <plurals name="lut_creator_local_pairs_count">
+        <item quantity="other">画像ペアを %1$d 組追加しました</item>
+    </plurals>
+    <plurals name="preset_import_success">
+        <item quantity="other">プリセット %1$d 件を読み込みました</item>
+    </plurals>
+    <plurals name="preset_import_failed">
+        <item quantity="other">プリセット %1$d 件を読み込めませんでした</item>
+    </plurals>
+    <plurals name="preset_import_partial">
+        <item quantity="other">プリセット %1$d 件を読み込み、%2$d 件失敗しました</item>
+    </plurals>
+</resources>

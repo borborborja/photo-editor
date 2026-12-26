@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="delete_multiple_confirm">
+        <item quantity="one">Excluir %1$d item?</item>
+        <item quantity="many">Excluir %1$d itens?</item>
+        <item quantity="other">Excluir %1$d itens?</item>
+    </plurals>
+    <plurals name="delete_exported_items_count">
+        <item quantity="one">Excluir também %1$d arquivo exportado</item>
+        <item quantity="many">Excluir também %1$d arquivos exportados</item>
+        <item quantity="other">Excluir também %1$d arquivos exportados</item>
+    </plurals>
+    <plurals name="delete_exported_photos_count">
+        <item quantity="one">Excluir também %1$d foto exportada</item>
+        <item quantity="many">Excluir também %1$d fotos exportadas</item>
+        <item quantity="other">Excluir também %1$d fotos exportadas</item>
+    </plurals>
+    <plurals name="delete_exported_videos_count">
+        <item quantity="one">Excluir também %1$d vídeo exportado</item>
+        <item quantity="many">Excluir também %1$d vídeos exportados</item>
+        <item quantity="other">Excluir também %1$d vídeos exportados</item>
+    </plurals>
+    <plurals name="items_selected">
+        <item quantity="one">%1$d selecionado</item>
+        <item quantity="many">%1$d selecionados</item>
+        <item quantity="other">%1$d selecionados</item>
+    </plurals>
+    <plurals name="raw_dcp_import_partial">
+        <item quantity="one">%1$d perfil DCP importado. Falhas · %2$d</item>
+        <item quantity="many">%1$d perfis DCP importados. Falhas · %2$d</item>
+        <item quantity="other">%1$d perfis DCP importados. Falhas · %2$d</item>
+    </plurals>
+    <plurals name="lens_override_count">
+        <item quantity="one">Padrão e %1$d exceção por lente</item>
+        <item quantity="many">Padrão e %1$d exceções por lente</item>
+        <item quantity="other">Padrão e %1$d exceções por lente</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_success_count">
+        <item quantity="one">%1$d modelo de ruído importado</item>
+        <item quantity="many">%1$d modelos de ruído importados</item>
+        <item quantity="other">%1$d modelos de ruído importados</item>
+    </plurals>
+    <plurals name="raw_noise_profile_import_partial">
+        <item quantity="one">%1$d modelo de ruído importado. Falhas · %2$d</item>
+        <item quantity="many">%1$d modelos de ruído importados. Falhas · %2$d</item>
+        <item quantity="other">%1$d modelos de ruído importados. Falhas · %2$d</item>
+    </plurals>
+    <plurals name="apply_lut_success_multiple">
+        <item quantity="one">%2$s aplicado a %1$d foto</item>
+        <item quantity="many">%2$s aplicado a %1$d fotos</item>
+        <item quantity="other">%2$s aplicado a %1$d fotos</item>
+    </plurals>
+    <plurals name="apply_lut_multi_summary">
+        <item quantity="one">%1$d foto</item>
+        <item quantity="many">%1$d fotos</item>
+        <item quantity="other">%1$d fotos</item>
+    </plurals>
+    <plurals name="import_success">
+        <item quantity="one">%1$d item importado</item>
+        <item quantity="many">%1$d itens importados</item>
+        <item quantity="other">%1$d itens importados</item>
+    </plurals>
+    <plurals name="import_failed">
+        <item quantity="one">Falha ao importar %1$d item</item>
+        <item quantity="many">Falha ao importar %1$d itens</item>
+        <item quantity="other">Falha ao importar %1$d itens</item>
+    </plurals>
+    <plurals name="paste_settings_complete">
+        <item quantity="one">Ajustes colados em %1$d de %2$d foto</item>
+        <item quantity="many">Ajustes colados em %1$d de %2$d fotos</item>
+        <item quantity="other">Ajustes colados em %1$d de %2$d fotos</item>
+    </plurals>
+    <plurals name="lut_creator_local_pairs_count">
+        <item quantity="one">%1$d par de imagens adicionado</item>
+        <item quantity="many">%1$d pares de imagens adicionados</item>
+        <item quantity="other">%1$d pares de imagens adicionados</item>
+    </plurals>
+    <plurals name="preset_import_success">
+        <item quantity="one">%1$d predefinição importada</item>
+        <item quantity="many">%1$d predefinições importadas</item>
+        <item quantity="other">%1$d predefinições importadas</item>
+    </plurals>
+    <plurals name="preset_import_failed">
+        <item quantity="one">Falha ao importar %1$d predefinição</item>
+        <item quantity="many">Falha ao importar %1$d predefinições</item>
+        <item quantity="other">Falha ao importar %1$d predefinições</item>
+    </plurals>
+    <plurals name="preset_import_partial">
+        <item quantity="one">%1$d predefinição importada. Falhas · %2$d</item>
+        <item quantity="many">%1$d predefinições importadas. Falhas · %2$d</item>
+        <item quantity="other">%1$d predefinições importadas. Falhas · %2$d</item>
+    </plurals>
+</resources>

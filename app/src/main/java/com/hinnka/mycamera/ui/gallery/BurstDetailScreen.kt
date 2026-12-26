@@ -40,7 +40,8 @@ import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.rememberZoomableState
 import java.io.File
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.net.Uri
+import com.hinnka.mycamera.gallery.findBurstCover
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -49,9 +50,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import com.hinnka.mycamera.gallery.MediaData
 import com.hinnka.mycamera.viewmodel.GalleryViewModel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
 import kotlin.math.max
 import kotlin.math.min
 import com.hinnka.mycamera.ui.icons.AppIcons
@@ -62,7 +60,6 @@ fun BurstDetailScreen(
     viewModel: GalleryViewModel,
     photoId: String,
     onBack: () -> Unit = {},
-    onEdit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -70,14 +67,12 @@ fun BurstDetailScreen(
 
     val photos by viewModel.photos.collectAsState()
     val photoData = photos.find { photo -> photo.id == photoId } ?: return
-    var burstFiles by remember { mutableStateOf<List<File>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
+    var burstFiles by remember(photoId) { mutableStateOf<List<File>>(emptyList()) }
+    var isLoading by remember(photoId) { mutableStateOf(true) }
 
     // Load burst files
     LaunchedEffect(photoId) {
-        withContext(Dispatchers.IO) {
-            burstFiles = GalleryManager.getBurstPhotos(context, photoId)
-        }
+        burstFiles = withContext(Dispatchers.IO) { GalleryManager.getBurstPhotos(context, photoId) }
         isLoading = false
     }
 
@@ -103,16 +98,40 @@ fun BurstDetailScreen(
 
     val mainPhotoFile = remember(photoId) { GalleryManager.getPhotoFile(context, photoId) }
     val refreshKey = viewModel.photoRefreshKeys[photoId] ?: 0L
-    val isMainPhoto = remember(currentFile, refreshKey) {
-        currentFile?.exists() == true && mainPhotoFile.exists() && currentFile.length() == mainPhotoFile.length()
+    val cover by produceState<File?>(null, mainPhotoFile, burstFiles, refreshKey) {
+        value = withContext(Dispatchers.IO) { findBurstCover(mainPhotoFile, burstFiles) }
     }
+    val isMainPhoto = currentFile != null && currentFile == cover
 
     var showDeleteDialog by remember { mutableStateOf(false) }
     var isZoomed by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
     var showExportAllDialog by remember { mutableStateOf(false) }
+    var isSettingCover by remember { mutableStateOf(false) }
+    var isDeleting by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var isSavingAll by remember { mutableStateOf(false) }
+    val busy = isSaving || isSavingAll || isSettingCover || isDeleting
+
+    fun export(frames: List<IndexedValue<File>>, all: Boolean) {
+        if (busy || frames.isEmpty()) return
+        isSavingAll = all
+        isSaving = !all
+        coroutineScope.launch {
+            try {
+                val success = viewModel.exportBurstFrames(photoData, frames)
+                val message = when {
+                    !success -> R.string.export_failed
+                    all -> R.string.export_all_success
+                    else -> R.string.export_success
+                }
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            } finally {
+                isSaving = false
+                isSavingAll = false
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -149,35 +168,16 @@ fun BurstDetailScreen(
                         .padding(16.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    // 编辑
-                    /*IconButton(
-                        onClick = {
-                            viewModel.enterEditMode()
-                            onEdit()
-                        },
-                        modifier = Modifier
-                            .size(56.dp)
-                            .background(Color.White.copy(alpha = 0.1f), CircleShape)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = stringResource(R.string.edit),
-                            tint = Color.White
-                        )
-                    }*/
-
                     // 设为主图
                     IconButton(
+                        enabled = !busy && currentFile != null && !isMainPhoto,
                         onClick = {
                             currentFile?.let { file ->
-                                isSaving = true
+                                isSettingCover = true
                                 viewModel.setMainBurstPhoto(photoData, file) { success ->
-                                    isSaving = false
-                                    if (success) {
-                                        Toast.makeText(context, "设置成功", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        Toast.makeText(context, "设置失败", Toast.LENGTH_SHORT).show()
-                                    }
+                                    isSettingCover = false
+                                    val message = if (success) R.string.editor_burst_updated else R.string.editor_action_failed
+                                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                                 }
                             }
                         },
@@ -185,7 +185,7 @@ fun BurstDetailScreen(
                             .size(56.dp)
                             .background(Color.White.copy(alpha = 0.1f), CircleShape)
                     ) {
-                        if (isSaving) {
+                        if (isSettingCover) {
                             CircularProgressIndicator(
                                 color = Color.White,
                                 modifier = Modifier.size(24.dp),
@@ -194,7 +194,7 @@ fun BurstDetailScreen(
                         } else {
                             Icon(
                                 imageVector = if (isMainPhoto) Icons.Default.Star else AppIcons.StarBorder,
-                                contentDescription = "设为主图",
+                                contentDescription = stringResource(if (isMainPhoto) R.string.editor_burst_cover else R.string.editor_burst_select),
                                 tint = if (isMainPhoto) AccentOrange else Color.White
                             )
                         }
@@ -202,12 +202,15 @@ fun BurstDetailScreen(
 
                     // 导出
                     IconButton(
+                        enabled = !busy && currentFile != null,
                         onClick = { currentFile?.let { showExportDialog = true } },
                         modifier = Modifier
                             .size(56.dp)
                             .background(Color.White.copy(alpha = 0.1f), CircleShape)
                     ) {
-                        Icon(
+                        if (isSaving) {
+                            CircularProgressIndicator(color = AccentOrange, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                        } else Icon(
                             imageVector = AppIcons.Output,
                             contentDescription = stringResource(R.string.export),
                             tint = AccentOrange
@@ -216,7 +219,8 @@ fun BurstDetailScreen(
 
                     // 导出全部
                     IconButton(
-                        onClick = { if (burstFiles.isNotEmpty()) showExportAllDialog = true },
+                        enabled = !busy,
+                        onClick = { showExportAllDialog = true },
                         modifier = Modifier
                             .size(56.dp)
                             .background(Color.White.copy(alpha = 0.1f), CircleShape)
@@ -238,6 +242,7 @@ fun BurstDetailScreen(
 
                     // 删除
                     IconButton(
+                        enabled = !busy && currentFile != null,
                         onClick = { showDeleteDialog = true },
                         modifier = Modifier
                             .size(56.dp)
@@ -371,9 +376,7 @@ fun BurstDetailScreen(
                     ) {
                         itemsIndexed(burstFiles) { index, file ->
                             val isSelected = pagerState.currentPage == index
-                            val isThisMainPhoto = remember(file, refreshKey) {
-                                file.exists() && mainPhotoFile.exists() && file.length() == mainPhotoFile.length()
-                            }
+                            val isThisMainPhoto = file == cover
                             Box(
                                 modifier = Modifier
                                     .size(60.dp)
@@ -391,14 +394,14 @@ fun BurstDetailScreen(
                             ) {
                                 AsyncImage(
                                     model = file,
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.editor_burst_number, index + 1, burstFiles.size),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
                                 if (isThisMainPhoto) {
                                     Icon(
                                         imageVector = Icons.Default.Star,
-                                        contentDescription = "",
+                                        contentDescription = stringResource(R.string.editor_burst_cover),
                                         tint = AccentOrange,
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
@@ -424,15 +427,19 @@ fun BurstDetailScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        coroutineScope.launch(Dispatchers.IO) {
-                            currentFile?.delete()
-                            val updatedFiles = GalleryManager.getBurstPhotos(context, photoId)
-                            withContext(Dispatchers.Main) {
-                                burstFiles = updatedFiles
-                                showDeleteDialog = false
-                                if (burstFiles.isEmpty()) {
-                                    onBack()
+                        showDeleteDialog = false
+                        val target = currentFile ?: return@TextButton
+                        isDeleting = true
+                        coroutineScope.launch {
+                            try {
+                                if (withContext(Dispatchers.IO) { target.delete() }) {
+                                    burstFiles = burstFiles - target
+                                    if (burstFiles.isEmpty()) viewModel.loadPhotos()
+                                } else {
+                                    Toast.makeText(context, R.string.editor_action_failed, Toast.LENGTH_SHORT).show()
                                 }
+                            } finally {
+                                isDeleting = false
                             }
                         }
                     }
@@ -463,21 +470,7 @@ fun BurstDetailScreen(
                 TextButton(
                     onClick = {
                         showExportDialog = false
-                        currentFile?.let {
-                            isSaving = true
-                            coroutineScope.launch(Dispatchers.IO) {
-                                val bitmap = BitmapFactory.decodeFile(it.path)
-                                val suffix = "burst${pagerState.currentPage + 1}"
-                                viewModel.exportPhoto(photoData, bitmap, suffix = suffix) { success ->
-                                    isSaving = false
-                                    if (success) {
-                                        Toast.makeText(context, R.string.export_success, Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                            }
-                        }
+                        currentFile?.let { export(listOf(IndexedValue(pagerState.currentPage, it)), all = false) }
                     }
                 ) {
                     Text(stringResource(R.string.export), color = AccentOrange)
@@ -506,30 +499,7 @@ fun BurstDetailScreen(
                 TextButton(
                     onClick = {
                         showExportAllDialog = false
-                        if (burstFiles.isNotEmpty()) {
-                            isSavingAll = true
-                            coroutineScope.launch(Dispatchers.IO) {
-                                var allSuccess = true
-                                burstFiles.forEachIndexed { index, file ->
-                                    val success = suspendCancellableCoroutine { continuation ->
-                                        val bitmap = BitmapFactory.decodeFile(file.path)
-                                        val suffix = "burst${index + 1}"
-                                        viewModel.exportPhoto(photoData, bitmap, suffix = suffix) { result ->
-                                            continuation.resume(result)
-                                        }
-                                    }
-                                    if (!success) allSuccess = false
-                                }
-                                withContext(Dispatchers.Main) {
-                                    isSavingAll = false
-                                    if (allSuccess) {
-                                        Toast.makeText(context, R.string.export_all_success, Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                            }
-                        }
+                        export(burstFiles.withIndex().toList(), all = true)
                     }
                 ) {
                     Text(stringResource(R.string.export_all), color = AccentOrange)
@@ -564,7 +534,7 @@ private fun ZoomableImage(
     val context = LocalContext.current
 
     var isLoading by remember { mutableStateOf(true) }
-    val maxZoom = min(photo.width, photo.height) / 300f
+    val maxZoom = (min(photo.width, photo.height) / 300f).coerceIn(1f, 16f)
     val zoomableState = rememberZoomableImageState(
         zoomableState = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = maxZoom))
     )
@@ -577,34 +547,31 @@ private fun ZoomableImage(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        val metadataHash = remember(photo.metadata) {
-            photo.metadata?.hashCode() ?: 0
-        }
-
-        var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+        var bitmap by remember(photoFile) { mutableStateOf<Bitmap?>(null) }
+        var retry by remember(photoFile) { mutableIntStateOf(0) }
         val refreshKey = viewModel.photoRefreshKeys[photo.id] ?: 0L
 
-        LaunchedEffect(photo.id, metadataHash, showOrigin, refreshKey, photoFile, isActive) {
-            val photoBitmap = withContext(Dispatchers.IO) {
-                BitmapFactory.decodeFile(photoFile.path)
-            }
-            suspend fun loadBitmap() {
-                isLoading = bitmap == null
-                bitmap = viewModel.getPreviewBitmap(photo, showOrigin = showOrigin, bitmap = photoBitmap, ignoreDenoise = !isActive)
-                if (bitmap == null) {
-                    delay(500)
-                    loadBitmap()
+        LaunchedEffect(photo.id, photo.metadata, showOrigin, refreshKey, photoFile, isActive, retry) {
+            isLoading = bitmap == null
+            val edge = if (isActive) 4096 else 1440
+            bitmap = try {
+                val frame = withContext(Dispatchers.IO) {
+                    GalleryManager.loadBitmap(context, Uri.fromFile(photoFile), maxEdge = edge)
                 }
-                isLoading = bitmap == null
+                frame?.let {
+                    viewModel.getPreviewBitmap(photo, showOrigin = showOrigin, bitmap = it, ignoreDenoise = !isActive, maxEdge = edge)
+                }
+            } catch (_: OutOfMemoryError) {
+                null
             }
-            loadBitmap()
+            isLoading = false
         }
 
         if (bitmap != null) {
-            val imageModel = remember(photo.id, metadataHash, bitmap) {
+            val imageModel = remember(photo.id, bitmap) {
                 ImageRequest.Builder(context)
                     .data(bitmap)
-                    .crossfade(true) // 禁用交叉淡入淡出，避免缩放时的抖动
+                    .crossfade(false)
                     .build()
             }
 
@@ -622,6 +589,13 @@ private fun ZoomableImage(
                 color = AccentOrange,
                 modifier = Modifier.size(48.dp)
             )
+        } else if (bitmap == null) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.refresh_failed), color = Color.White)
+                TextButton(onClick = { retry++ }) {
+                    Text(stringResource(R.string.depth_model_retry), color = AccentOrange)
+                }
+            }
         }
     }
 }

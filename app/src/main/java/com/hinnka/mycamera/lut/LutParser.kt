@@ -29,7 +29,14 @@ object LutParser {
         // 先读取前 4 个字节判断是否为二进制格式
         val header = ByteArray(4)
         stream.mark(16)
-        val read = stream.read(header)
+        // Content providers and compressed streams may return fewer bytes than requested.
+        var read = 0
+        while (read < header.size) {
+            val count = stream.read(header, read, header.size - read)
+            if (count < 0) break
+            require(count != 0) { "Empty LUT stream read" }
+            read += count
+        }
         stream.reset()
 
         if (read == 4) {
@@ -74,18 +81,15 @@ object LutParser {
         val bytesPerComponent = if (dataType == 1) 2 else 1
         val expectedPayloadSize = count * bytesPerComponent.toLong()
         require(expectedPayloadSize <= MAX_PLUT_PAYLOAD_BYTES) { "PLUT payload is too large" }
-        val data = ByteArray(expectedPayloadSize.toInt())
-        readFully(inputStream, data, "PLUT payload")
+        val directBuffer = ByteBuffer.allocateDirect(expectedPayloadSize.toInt()).order(ByteOrder.LITTLE_ENDIAN)
+        val chunk = ByteArray(minOf(64 * 1024, directBuffer.remaining()))
+        while (directBuffer.hasRemaining()) {
+            val count = inputStream.read(chunk, 0, minOf(chunk.size, directBuffer.remaining()))
+            require(count > 0) { "Truncated PLUT payload" }
+            directBuffer.put(chunk, 0, count)
+        }
         require(inputStream.read() == -1) { "PLUT contains trailing bytes" }
-
-        //dataType 0 = UINT8, 1 = UINT16 (新支持), 2 = FLOAT32 (未来扩展)
-        val expectedSize = expectedPayloadSize.toInt()
-        val directBuffer = ByteBuffer.allocateDirect(expectedSize)
-            .order(ByteOrder.nativeOrder())
-
-        // 将数据拷贝到 DirectByteBuffer 以便 OpenGL 使用
-        directBuffer.put(data)
-        directBuffer.position(0)
+        directBuffer.flip()
 
         return LutConfig(
             size = size,

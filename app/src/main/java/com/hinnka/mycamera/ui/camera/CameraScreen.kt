@@ -110,27 +110,13 @@ private const val DefaultShutterSpeedNs = 1_000_000_000f / 60f
 private const val DefaultIso = 100f
 private const val DefaultAwbTemperature = 5000f
 private const val DefaultFocusDistance = 0f
-private val CameraTopBarBaseTopPadding = 32.dp
-private val CameraTopBarBaseHeight = 80.dp
+private val CameraTopBarBaseHeight = CameraTopBarBaseTopPadding + 56.dp
 private val VideoViewfinderRaisedOffset = 16.dp
 private val OpenGateVideoViewfinderRaisedOffset = 56.dp
-private val VideoTopBarLoweredOffset = 36.dp
 
 private fun formatVirtualApertureFStop(aperture: Float): String {
     val rounded = aperture.roundToInt()
     return if (aperture == rounded.toFloat()) rounded.toString() else aperture.toString()
-}
-
-@Composable
-private fun cameraTopSafePadding(): Dp {
-    val density = LocalDensity.current
-    val topInset = with(density) {
-        maxOf(
-            WindowInsets.statusBars.getTop(this).toDp(),
-            WindowInsets.displayCutout.getTop(this).toDp()
-        )
-    }
-    return (topInset - CameraTopBarBaseTopPadding).coerceAtLeast(0.dp)
 }
 
 private fun Bitmap.copyForCaptureAnimation(): Bitmap? {
@@ -794,7 +780,7 @@ fun CameraScreen(
         val density = LocalDensity.current
         val width = with(density) { constraints.maxWidth.toDp() }
         val height = with(density) { constraints.maxHeight.toDp() }
-        val topSafePadding = cameraTopSafePadding()
+        val topSafePadding = cameraBarTopInset() - CameraTopBarBaseTopPadding
         val topBarHeight = CameraTopBarBaseHeight + topSafePadding
         val navigationBarHeight = with(density) {
             WindowInsets.navigationBars.getBottom(this).toDp()
@@ -832,6 +818,7 @@ fun CameraScreen(
         val topBar = @Composable {
             PixelCameraTopBar(
                 captureMode = state.captureMode,
+                recording = state.videoRecordingState,
                 flashMode = state.flashMode,
                 videoTorchEnabled = state.videoConfig.torchEnabled,
                 isPro = true,
@@ -849,11 +836,6 @@ fun CameraScreen(
                     showManualControls = false
                     activePanel = if (activePanel == ActivePanel.SETTINGS) ActivePanel.NONE else ActivePanel.SETTINGS
                 },
-                modifier = Modifier
-                    .padding(top = topSafePadding)
-                    .offset(
-                        y = if (isVideoMode && !isOpenGateVideo) VideoTopBarLoweredOffset else 0.dp
-                    ),
             )
         }
 
@@ -2024,7 +2006,9 @@ fun Controls(
                     ) {
                         Icon(
                             imageVector = if (state.videoRecordingState.isPaused) Icons.Default.PlayArrow else AppIcons.Pause,
-                            contentDescription = null,
+                            contentDescription = stringResource(
+                                if (state.videoRecordingState.isPaused) R.string.editor_camera_resume else R.string.editor_camera_pause
+                            ),
                             tint = Color.White,
                             modifier = Modifier.size(32.dp)
                         )

@@ -2,6 +2,8 @@ package com.hinnka.mycamera.gallery.db
 
 import androidx.room.Dao
 import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
 
@@ -25,8 +27,12 @@ interface GalleryMediaDao {
     @Upsert
     suspend fun upsert(entity: GalleryMediaEntity)
 
-    @Upsert
-    suspend fun upsertAll(entities: List<GalleryMediaEntity>)
+    // Recovery may race with capture or import. The live record always wins.
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissing(entity: GalleryMediaEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissing(entities: List<GalleryMediaEntity>)
 
     @Delete
     suspend fun delete(entity: GalleryMediaEntity)

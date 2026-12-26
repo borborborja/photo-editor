@@ -57,7 +57,7 @@ fun FilmDetailScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.White,
                     titleContentColor = Color.Black,
                     navigationIconContentColor = Color.Black
@@ -150,7 +150,7 @@ fun FilmDetailScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    film.bestFor?.forEach { tag ->
+                                    film.bestFor.forEach { tag ->
                                         Surface(
                                             color = Color.Black.copy(alpha = 0.05f),
                                             shape = RoundedCornerShape(8.dp)

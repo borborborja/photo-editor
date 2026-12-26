@@ -43,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -90,8 +91,8 @@ class ApplyLutActivity : ComponentActivity() {
     private var hasManageFilesPermission by mutableStateOf(false)
     private var showManageFilesPermissionDialog by mutableStateOf(false)
     private var currentPhotoLutId by mutableStateOf<String?>(null)
-    private var progressCurrent by mutableStateOf(0)
-    private var progressTotal by mutableStateOf(0)
+    private var progressCurrent by mutableIntStateOf(0)
+    private var progressTotal by mutableIntStateOf(0)
     private var pendingWriteUris: List<Uri> = emptyList()
     private var pendingSharedUris: List<Uri> = emptyList()
     private var pendingSelectedLut: LutInfo? = null
@@ -211,7 +212,7 @@ class ApplyLutActivity : ComponentActivity() {
                     if (sharedUris.size == 1) {
                         getString(R.string.apply_lut_success, lut.getName())
                     } else {
-                        getString(R.string.apply_lut_success_multiple, sharedUris.size, lut.getName())
+                        resources.getQuantityString(R.plurals.apply_lut_success_multiple, sharedUris.size, sharedUris.size, lut.getName())
                     },
                     Toast.LENGTH_SHORT
                 ).show()
@@ -726,7 +727,7 @@ class ApplyLutActivity : ComponentActivity() {
         if (uris.size == 1) {
             return queryDisplayName(uris.first())
         }
-        return getString(R.string.apply_lut_multi_summary, uris.size)
+        return resources.getQuantityString(R.plurals.apply_lut_multi_summary, uris.size, uris.size)
     }
 }
 

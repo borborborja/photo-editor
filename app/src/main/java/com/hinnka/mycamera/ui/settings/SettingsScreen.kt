@@ -16,6 +16,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.mutableFloatStateOf
+import java.util.Locale
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import androidx.compose.foundation.layout.ColumnScope
@@ -397,20 +399,20 @@ fun SettingsScreen(
     var isRawSliderAdjusting by remember { mutableStateOf(false) }
     var mainCameraIdOptions by remember { mutableStateOf<List<String>>(emptyList()) }
     var macroCameraIdOptions by remember { mutableStateOf<List<String>>(emptyList()) }
-    var rawExposureCompensationUi by remember { mutableStateOf(rawExposureCompensation) }
-    var rawHighlightsAdjustmentUi by remember { mutableStateOf(rawHighlightsAdjustment) }
-    var rawShadowsAdjustmentUi by remember { mutableStateOf(rawShadowsAdjustment) }
-    var rawBlackPointCorrectionUi by remember { mutableStateOf(rawBlackPointCorrection) }
-    var rawWhitePointCorrectionUi by remember { mutableStateOf(rawWhitePointCorrection) }
+    var rawExposureCompensationUi by remember { mutableFloatStateOf(rawExposureCompensation) }
+    var rawHighlightsAdjustmentUi by remember { mutableFloatStateOf(rawHighlightsAdjustment) }
+    var rawShadowsAdjustmentUi by remember { mutableFloatStateOf(rawShadowsAdjustment) }
+    var rawBlackPointCorrectionUi by remember { mutableFloatStateOf(rawBlackPointCorrection) }
+    var rawWhitePointCorrectionUi by remember { mutableFloatStateOf(rawWhitePointCorrection) }
     var rawToneMappingParametersUi by remember { mutableStateOf(rawToneMappingParameters) }
-    var rawSharpeningUi by remember { mutableStateOf(rawSharpening) }
-    var rawMaxSharpeningUi by remember { mutableStateOf(rawMaxSharpening) }
-    var rawNoiseReductionUi by remember { mutableStateOf(rawNoiseReduction) }
-    var rawChromaNoiseReductionUi by remember { mutableStateOf(rawChromaNoiseReduction) }
-    var rawMaxNoiseReductionUi by remember { mutableStateOf(rawMaxNoiseReduction) }
-    var rawMaxChromaNoiseReductionUi by remember { mutableStateOf(rawMaxChromaNoiseReduction) }
-    var aiFocusScoreThresholdUi by remember(aiFocusScoreThreshold) { mutableStateOf(aiFocusScoreThreshold) }
-    var windowScreenBrightnessUi by remember { mutableStateOf(windowScreenBrightness ?: 1f) }
+    var rawSharpeningUi by remember { mutableFloatStateOf(rawSharpening) }
+    var rawMaxSharpeningUi by remember { mutableFloatStateOf(rawMaxSharpening) }
+    var rawNoiseReductionUi by remember { mutableFloatStateOf(rawNoiseReduction) }
+    var rawChromaNoiseReductionUi by remember { mutableFloatStateOf(rawChromaNoiseReduction) }
+    var rawMaxNoiseReductionUi by remember { mutableFloatStateOf(rawMaxNoiseReduction) }
+    var rawMaxChromaNoiseReductionUi by remember { mutableFloatStateOf(rawMaxChromaNoiseReduction) }
+    var aiFocusScoreThresholdUi by remember(aiFocusScoreThreshold) { mutableFloatStateOf(aiFocusScoreThreshold) }
+    var windowScreenBrightnessUi by remember { mutableFloatStateOf(windowScreenBrightness ?: 1f) }
     var windowScreenBrightnessEnabled by remember { mutableStateOf(windowScreenBrightness != null) }
     var showAspectRatioDialog by remember { mutableStateOf(false) }
     var showAddIszLensDialog by remember { mutableStateOf(false) }
@@ -613,7 +615,7 @@ fun SettingsScreen(
                     importedDcps.isNotEmpty() -> {
                         android.widget.Toast.makeText(
                             context,
-                            resources.getString(R.string.raw_dcp_import_partial, importedDcps.size, failedCount),
+                            resources.getQuantityString(R.plurals.raw_dcp_import_partial, importedDcps.size, importedDcps.size, failedCount),
                             android.widget.Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -647,16 +649,18 @@ fun SettingsScreen(
                     ).show()
                     importedProfiles.isNotEmpty() && failedCount == 0 -> android.widget.Toast.makeText(
                         context,
-                        resources.getString(
-                            R.string.raw_noise_profile_import_success_count,
+                        resources.getQuantityString(
+                            R.plurals.raw_noise_profile_import_success_count,
+                            importedProfiles.size,
                             importedProfiles.size,
                         ),
                         android.widget.Toast.LENGTH_SHORT,
                     ).show()
                     importedProfiles.isNotEmpty() -> android.widget.Toast.makeText(
                         context,
-                        resources.getString(
-                            R.string.raw_noise_profile_import_partial,
+                        resources.getQuantityString(
+                            R.plurals.raw_noise_profile_import_partial,
+                            importedProfiles.size,
                             importedProfiles.size,
                             failedCount,
                         ),
@@ -733,10 +737,10 @@ fun SettingsScreen(
     var baselinePickerTarget by remember { mutableStateOf<BaselineColorCorrectionTarget?>(null) }
     var baselineRecipeEditorTarget by remember { mutableStateOf<BaselineColorCorrectionTarget?>(null) }
     var multiFrameCountSliderValue by remember(multiFrameCount) {
-        mutableStateOf(multiFrameCount.toFloat())
+        mutableFloatStateOf(multiFrameCount.toFloat())
     }
     var rawMaxOutputScaleUi by remember(rawMaxOutputScale) {
-        mutableStateOf(MultiFrameConfig.normalizeOutputScale(rawMaxOutputScale))
+        mutableFloatStateOf(MultiFrameConfig.normalizeOutputScale(rawMaxOutputScale))
     }
 
     val ghostLauncher = rememberLauncherForActivityResult(
@@ -1091,7 +1095,7 @@ fun SettingsScreen(
                                 aiFocusScoreThresholdUi = it
                                 viewModel.setAiFocusScoreThreshold(it)
                             },
-                            valueTextFormatter = { String.format("%.2f", it) },
+                            valueTextFormatter = { String.format(Locale.getDefault(), "%.2f", it) },
                             resetValue = 0.5f
                         )
                     }
@@ -2416,7 +2420,7 @@ fun SettingsScreen(
                                     viewModel.setWindowScreenBrightness(windowScreenBrightnessUi)
                                 }
                             },
-                            valueTextFormatter = { String.format("%.2f", it) },
+                            valueTextFormatter = { String.format(Locale.getDefault(), "%.2f", it) },
                             resetValue = 1f,
                             toggleValue = windowScreenBrightnessEnabled,
                             onToggleChange = { enabled ->
@@ -3958,7 +3962,7 @@ private fun FrameItem(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
-                        contentDescription = stringResource(R.string.selected),
+                        contentDescription = stringResource(R.string.selected_option),
                         tint = Color.White,
                         modifier = Modifier.size(24.dp)
                     )
@@ -4421,16 +4425,16 @@ private fun AddIszLensDialog(
     var selectedBaseCameraId by remember(baseLensCandidates) {
         mutableStateOf(baseLensCandidates.firstOrNull()?.cameraId.orEmpty())
     }
-    var selectedIszZoomRatio by remember { mutableStateOf(1f) }
+    var selectedIszZoomRatio by remember { mutableFloatStateOf(1f) }
     var isMacroLens by remember { mutableStateOf(false) }
     var rawBlackBorderCropLeftText by remember { mutableStateOf("0") }
     var rawBlackBorderCropTopText by remember { mutableStateOf("0") }
     var rawBlackBorderCropRightText by remember { mutableStateOf("0") }
     var rawBlackBorderCropBottomText by remember { mutableStateOf("0") }
     var rawBlackLevelMode by remember { mutableStateOf(RawCfaCorrection.MODE_DEFAULT) }
-    var rawCustomBlackLevel by remember { mutableStateOf(0f) }
+    var rawCustomBlackLevel by remember { mutableFloatStateOf(0f) }
     var rawWhiteLevelMode by remember { mutableStateOf(RawWhiteLevelCorrection.MODE_DEFAULT) }
-    var rawCustomWhiteLevel by remember { mutableStateOf(0f) }
+    var rawCustomWhiteLevel by remember { mutableFloatStateOf(0f) }
     var rawCfaCorrectionMode by remember { mutableStateOf(RawCfaCorrection.MODE_DEFAULT) }
     var settings by remember {
         mutableStateOf(
