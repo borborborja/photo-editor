@@ -4,6 +4,12 @@ Photo Editor és un editor de fotografies Android FOSS basat en el motor de
 [PhotonCamera](https://github.com/bjzhou/PhotonCamera), amb una interfície i un
 flux d’edició inspirats en Snapseed.
 
+**[Descarrega l’APK optimitzat per a Android](https://github.com/borborborja/photo-editor/releases/latest/download/app-default-preview.apk)** · Android 11 o posterior · ARM64
+
+L’APK signat de GitHub permet actualitzar les versions anteriors de GitHub sense
+desinstal·lar l’aplicació. Consulta les [notes de la versió](https://github.com/borborborja/photo-editor/releases/latest)
+abans d’obrir projectes antics.
+
 ## Comença a editar
 
 Obre una foto, prova la imatge de mostra o recupera un projecte de la biblioteca.
